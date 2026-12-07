@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).parent
 OUT = ROOT  # pages are written next to this script (repository root)
 SITE = "https://www.rdm-cnc.com"
 BRAND = "R&D Machine LLC"
-EMAIL = "rdmachinellc@gmail.com"   # shown on the site and where form messages are sent
+EMAIL = "jesse@rdm-cnc.com"   # shown on the site and where form messages are sent
 PHONE = ""                          # leave empty to hide the phone number
 
 NAV = [
