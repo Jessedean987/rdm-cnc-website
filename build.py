@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Builds the R&D Machine LLC static site into ./out.
+"""Builds the R&D Machine LLC website (www.rdm-cnc.com).
 
-Every page is plain HTML. Edit the text in PAGES below, run `python3 build.py`,
-and upload the `out` folder. Page addresses match the old site so Google links keep working.
+Every page is plain HTML generated from the text in PAGES below. Edit the text here and
+commit; a GitHub job runs this script and saves the updated pages. Page addresses match
+the old site so existing Google links keep working.
 """
-import html, os, shutil, pathlib
+import html, pathlib
 
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT  # pages are written next to this script (repository root)
 SITE = "https://www.rdm-cnc.com"
 BRAND = "R&D Machine LLC"
-EMAIL = "rdmachinellc@gmail.com"   # TODO: replace with business email once Jesse confirms
-PHONE = ""                          # TODO: add phone number once Jesse confirms
+EMAIL = "rdmachinellc@gmail.com"   # shown on the site and where form messages are sent
+PHONE = ""                          # leave empty to hide the phone number
 
 NAV = [
     ("Home", "/", []),
@@ -67,7 +68,7 @@ def page(path, title, desc, body, current=None):
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="/"><img src="/images/logo.png" alt="{e(BRAND)} logo" width="56" height="56"><span>{e(BRAND)}</span></a>
-    <button class="menu-toggle" aria-label="Menu" onclick="document.body.classList.toggle('nav-open')">☰</button>
+    <button class="menu-toggle" aria-label="Menu" aria-expanded="false" onclick="this.setAttribute('aria-expanded', document.body.classList.toggle('nav-open'))">☰</button>
     <nav>{nav_html(current or path)}</nav>
   </div>
 </header>
@@ -395,9 +396,10 @@ PAGES["/faqs"] = ("faqs.html",
     fq)
 
 # ---------------- Contact ----------------
-FORM_ACTION = "https://formsubmit.co/" + EMAIL   # TODO: hook up a form service (e.g. Formspree) before go-live
+FORM_ACTION = "https://formsubmit.co/" + EMAIL   # FormSubmit emails each submission to EMAIL
 ct = hero("General Questions?", "Send us a message here.", cta=False, img="shop-2024-02-18.jpg")
 ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" method="POST">
+<input type="hidden" name="_subject" value="Website contact message – rdm-cnc.com">
 <label>Your Name<input name="name" required></label>
 <label>Email Address<input name="email" type="email" required></label>
 <label>Best Contact Number<input name="phone" type="tel"></label>
@@ -414,7 +416,7 @@ PAGES["/contact"] = ("contact.html",
 rq = hero("To Request a Quote", cta=False, img="parts-batch-2022b.jpg")
 rq += section(f"""<p>Please fill out our estimate form below to the best of your ability. Once received, a representative will call you or email you back with quote estimate information. Your information will never be sold to any other organizations.</p>
 <p class="note"><strong>Drawings and CAD files:</strong> please email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Export-controlled (ITAR) technical data should not be sent through web forms — contact us first and we'll arrange a secure transfer.</p>
-<form class="form" action="{FORM_ACTION}" method="POST"><div class="cols2">
+<form class="form" action="{FORM_ACTION}" method="POST"><input type="hidden" name="_subject" value="New quote request – rdm-cnc.com"><div class="cols2">
 <label>First Name<input name="first_name" required></label>
 <label>Last Name<input name="last_name" required></label>
 <label>Company Name (if any)<input name="company"></label>
