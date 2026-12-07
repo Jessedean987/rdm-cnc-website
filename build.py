@@ -129,7 +129,7 @@ cards = [
     ("R&D Support", "Assistance with research and development projects to innovate and improve product designs."),
     ("Quality Assurance", "Rigorous quality control processes to ensure all parts meet the highest standards and specifications."),
 ]
-home = hero("Custom Metal Solutions Nationwide", "Precision Crafted Metal Solutions, Engineered for Excellence")
+home = hero("Precision 5-Axis CNC Machining", "Murrieta, CA · Prototypes to Production")
 home += section(
     '<p class="eyebrow">Services &amp; Features</p><h2>Custom Metal Fabrication - Fast Turnaround</h2>'
     '<div class="photo-row">'
