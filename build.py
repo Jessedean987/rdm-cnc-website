@@ -395,7 +395,7 @@ PAGES["/faqs"] = ("faqs.html",
     fq)
 
 # ---------------- Contact ----------------
-FORM_ACTION = "#"   # TODO: hook up a form service (e.g. Formspree) before go-live
+FORM_ACTION = "https://formsubmit.co/" + EMAIL   # TODO: hook up a form service (e.g. Formspree) before go-live
 ct = hero("General Questions?", "Send us a message here.", cta=False, img="shop-2024-02-18.jpg")
 ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" method="POST">
 <label>Your Name<input name="name" required></label>
