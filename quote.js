@@ -533,8 +533,8 @@
       '<div id="q-body" class="q-hidden">' +
       '<h2 id="q-count" style="margin-bottom:14px"></h2>' +
       '<label class="q-itar"><input type="checkbox" id="q-itar" name="export_controlled" value="YES - ITAR/EAR controlled" form="q-form"><span><strong>This order includes export-controlled (ITAR/EAR) parts or drawings.</strong><br><span class="q-muted">Check this before attaching anything. Your instant price still works because your 3D models stay on your computer.</span></span></label>' +
-      '<div id="q-itar-ask" class="q-itar-note q-hidden"><strong>Your print has export-control (ITAR/EAR) markings.</strong> Only turn this off if you\'re sure this part and its drawings are <strong>not</strong> export-controlled. Controlled technical data must not be sent through this form.' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="q-itar-yes" style="padding:8px 16px">It\'s not controlled, turn it off</button><button type="button" class="btn" id="q-itar-no" style="padding:8px 16px">Keep it on</button></div></div>' +
+      '<div id="q-itar-ask" class="q-itar-note q-hidden"><strong>Your print has export-control (ITAR/EAR) markings,</strong> so we took it out of your request and turned on export-controlled mode. If you\'re sure this part and its drawings are <strong>not</strong> export-controlled, you can keep your print attached. Controlled technical data must not be sent through this form.' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="q-itar-yes" style="padding:8px 16px">It\'s not controlled, keep my print</button><button type="button" class="btn" id="q-itar-no" style="padding:8px 16px">It is controlled, leave it off</button></div></div>' +
       '<div id="q-itar-note" class="q-itar-note q-hidden">Export-controlled: <strong>do not attach drawings here.</strong> Print uploads are turned off. Submit your request below and we\'ll contact you to arrange a secure transfer of your technical data.</div>' +
       '<div id="q-parts"></div>' +
       '<label class="q-add" for="q-file">+ Add more parts</label>' +
@@ -585,9 +585,10 @@
         p.print = a;
         if (a.exportMarked && !itarOverride) {
           var cb = $("#q-itar", app);
-          itarAuto = true;
-          if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
-          setStatus("This print has export-control markings (ITAR/EAR), so export-controlled mode is on and the print was removed. If the part isn't controlled, uncheck the box to turn it off.", true);
+          itarAuto = true; p.heldPrint = file;   // kept on the customer's computer in case they say it's not controlled
+          if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); } else applyItar(p.el);
+          $("#q-itar-ask", app).classList.remove("q-hidden");
+          $("#q-itar-ask", app).scrollIntoView({ block: "center", behavior: "smooth" });
         }
         var el = p.el, matSel = el.querySelector(".q-mat"), finSel = el.querySelector(".q-fin");
         if (a.material) matSel.value = a.material;
@@ -765,9 +766,19 @@
     $("#q-itar-yes", app).addEventListener("click", function () {
       itarOverride = true;
       var cb = $("#q-itar", app); cb.checked = false; cb.dispatchEvent(new Event("change"));
-      setStatus("Export-controlled mode is off. You can attach your print again.");
+      var restored = 0;
+      parts.forEach(function (p) {
+        if (!p.heldPrint) return;
+        try { var dt = new DataTransfer(); dt.items.add(p.heldPrint); p.el.querySelector(".q-printfile").files = dt.files; restored++; } catch (e) {}
+        p.heldPrint = null;
+      });
+      recompute();
+      setStatus(restored ? "Export-controlled mode is off and your print is attached." : "Export-controlled mode is off. You can attach your print again.");
     });
-    $("#q-itar-no", app).addEventListener("click", function () { $("#q-itar-ask", app).classList.add("q-hidden"); });
+    $("#q-itar-no", app).addEventListener("click", function () {
+      $("#q-itar-ask", app).classList.add("q-hidden");
+      parts.forEach(function (p) { p.heldPrint = null; });
+    });
     $("#q-form", app).addEventListener("submit", function (e) {
       recompute();
       var n = Array.prototype.filter.call(app.querySelectorAll(".q-printfile"), function (f) { return !f.disabled && f.files.length; }).length;
