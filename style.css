@@ -32,6 +32,10 @@ section.alt{background:var(--bg2)}
 .eyebrow{color:var(--accent2);text-transform:uppercase;letter-spacing:2px;font-size:13px;margin-bottom:.4em}
 .btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:13px 26px;border-radius:6px;border:0;font:inherit;font-weight:600;cursor:pointer}
 .btn:hover{background:var(--accent2)}
+.btn.ghost{background:transparent;border:2px solid var(--accent);padding:11px 24px}
+.btn.ghost:hover{background:var(--accent);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:inherit}
+.hero .btns{justify-content:center}
 .split{display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:start}
 .split.reverse>img{order:-1}
 .split>img{border-radius:10px;width:100%;aspect-ratio:4/3;object-fit:cover}

@@ -84,7 +84,7 @@ def page(path, title, desc, body, current=None):
     </div>
     <div>
       <h3>{e(BRAND)} — Engineering Precision, Crafting Excellence</h3>
-      <p><a class="btn" href="/request-quote">Request a Quote Now</a></p>
+      <p class="btns"><a class="btn" href="/instant-quote">Get an Instant Quote</a> <a class="btn ghost" href="/request-quote">Request a Quote</a></p>
     </div>
   </div>
   <div class="wrap legal">© 2026 {e(BRAND)} | All Rights Reserved</div>
@@ -107,7 +107,7 @@ def section(inner, cls=""):
 
 
 def hero(h1, sub="", img="hero-rocket.jpg", cta=True):
-    btn = '<p><a class="btn" href="/request-quote">Request a Quote Now</a></p>' if cta else ""
+    btn = '<p class="btns"><a class="btn" href="/instant-quote">Get an Instant Quote</a> <a class="btn ghost" href="/request-quote">Request a Quote</a></p>' if cta else ""
     s = f"<p class=\"lead\">{e(sub)}</p>" if sub else ""
     return (f'<section class="hero" style="background-image:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,.75)),url(/images/{img})">'
             f'<div class="wrap"><h1>{e(h1)}</h1>{s}{btn}</div></section>')
