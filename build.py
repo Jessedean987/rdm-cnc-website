@@ -24,7 +24,7 @@ NAV = [
                                    ("Engineering Services", "/engineering-services")]),
     ("Gallery", "/gallery", []),
     ("FAQs", "/faqs", []),
-    ("Contact", "/contact", [("Request Quote", "/request-quote")]),
+    ("Contact", "/contact", [("Instant Quote", "/instant-quote"), ("Request Quote", "/request-quote")]),
     ("Resources", "/resources", []),
 ]
 
@@ -118,7 +118,7 @@ def split(text_html, img, alt, reverse=False):
     return f'<div class="{cls}"><div>{text_html}</div><img src="/images/{img}" alt="{e(alt)}" loading="lazy"></div>'
 
 
-PAGES = {}
+PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining Quote | Upload a STEP File – R&D Machine LLC", "Get an instant CNC machining estimate from R&D Machine LLC. Drop in a STEP file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC Machining Quote", "Drop in a STEP file and see an estimate in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js" defer></script>'))
 
 # ---------------- Home ----------------
 cards = [
@@ -414,7 +414,7 @@ PAGES["/contact"] = ("contact.html",
 
 # ---------------- Request quote ----------------
 rq = hero("To Request a Quote", cta=False, img="parts-batch-2022b.jpg")
-rq += section(f"""<p>Please fill out our estimate form below to the best of your ability. Once received, a representative will call you or email you back with quote estimate information. Your information will never be sold to any other organizations.</p>
+rq += section(f"""<p class="note"><strong>Have a STEP file?</strong> <a href="/instant-quote">Get an instant estimate</a> in seconds. Your file never leaves your computer.</p>\n<p>Please fill out our estimate form below to the best of your ability. Once received, a representative will call you or email you back with quote estimate information. Your information will never be sold to any other organizations.</p>
 <p class="note"><strong>Drawings and CAD files:</strong> please email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Export-controlled (ITAR) technical data should not be sent through web forms — contact us first and we'll arrange a secure transfer.</p>
 <form class="form" action="{FORM_ACTION}" method="POST"><input type="hidden" name="_subject" value="New quote request – rdm-cnc.com"><div class="cols2">
 <label>First Name<input name="first_name" required></label>
