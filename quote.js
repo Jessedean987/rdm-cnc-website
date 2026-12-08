@@ -572,10 +572,19 @@
       function progress(f) { if (token === p.printToken) showAna(p, '<h4>📄 Your print is a scan, so we\'re reading the image… ' + Math.round(f * 100) + '%</h4>This takes 10–30 seconds and still happens on your computer.'); }
       var isPdf = /\.pdf$/i.test(file.name);
       (isPdf ? readPrintText(file) : Promise.resolve(null)).then(function (lines) {
-        if (lines && lines.join("").replace(/\s/g, "").length > 25) return lines;
+        // Real text that looks like a drawing (plenty of dimensions)? Use it. Otherwise the drawing is a picture,
+        // maybe with a stamp on top (e.g. a marketplace header or export banner), so read the picture too.
+        var dims = lines ? lines.filter(function (l) { return /(^|[^\d])\d*\.\d{2,4}(?!\d)/.test(l); }).length : 0;
+        if (lines && lines.join("").replace(/\s/g, "").length > 25 && dims >= 6) return lines;
         if (token !== p.printToken) return null;
         progress(0);
-        return ocrPrint(file, progress);
+        return ocrPrint(file, progress).then(function (o) {
+          if (!lines || !lines.length) return o;
+          var merged = lines.concat(o);
+          merged.pos = (lines.pos || []).concat(o.pos.map(function (q) { return { pg: q.pg + 100, x: q.x, y: q.y, h: q.h }; }));
+          merged.ocr = true;
+          return merged;
+        });
       }).then(function (lines) {
         if (!lines || token !== p.printToken) return null;
         var res = analyzePrint(lines); res.ocr = !!lines.ocr; return res;
