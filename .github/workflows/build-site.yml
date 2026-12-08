@@ -3,7 +3,7 @@
 name: Build site pages
 on:
   push:
-    paths: ["build.py", "style.css", "images/logo.png", ".github/workflows/build-site.yml"]
+    paths: ["build.py", "quote.js", "style.css", "images/logo.png", ".github/workflows/build-site.yml"]
   workflow_dispatch:
 permissions:
   contents: write
