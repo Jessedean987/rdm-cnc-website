@@ -132,7 +132,7 @@ cards = [
     ("Quality Assurance", "Rigorous quality control processes to ensure all parts meet the highest standards and specifications."),
 ]
 home = ('<section class="quote-hero"><div class="wrap">'
-        '<p class="promise"><span>✓</span> Parts made in-house by professionals. <strong>No brokers.</strong></p>'
+        '<p class="promise"><span class="ck">✓</span><span>Parts made in-house by professionals. <strong>No brokers.</strong></span></p>'
         '<h1>Quote CNC &amp; 3D Printed Parts in Seconds</h1>'
         '<p class="lead">Upload your STEP or STL file, get an instant price, and request your parts.</p>'
         f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'
