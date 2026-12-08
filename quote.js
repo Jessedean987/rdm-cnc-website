@@ -159,17 +159,25 @@
     var finOpts = Object.keys(PRICING.finishes).map(function (k) { return '<option value="' + k + '">' + PRICING.finishes[k].name + "</option>"; }).join("");
     app.innerHTML =
       '<style>' +
-      '.q-drop{border:2px dashed var(--line);border-radius:12px;padding:44px 20px;text-align:center;cursor:pointer;background:var(--card);transition:.15s}' +
-      '.q-drop.over,.q-drop:hover{border-color:var(--accent)}.q-drop strong{display:block;font-size:1.2rem;margin-bottom:6px}' +
+      '.q-card{max-width:760px;margin:0 auto;padding:32px 28px;border-radius:16px;background:rgba(123,97,255,.10);border:1px solid rgba(156,136,255,.35);text-align:center}' +
+      '.q-drop{display:block;border:2px dashed transparent;border-radius:12px;padding:6px;cursor:pointer;transition:.15s}.q-drop.over{border-color:var(--accent2);background:rgba(123,97,255,.12)}' +
+      '.q-upload{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:560px;margin:0 auto;padding:20px 24px;border-radius:10px;background:var(--accent);color:#fff;font-size:clamp(1.25rem,3.4vw,1.7rem);font-weight:600;box-shadow:0 6px 24px rgba(123,97,255,.35)}' +
+      '.q-drop:hover .q-upload{background:var(--accent2)}.q-upload svg{width:1.1em;height:1.1em;flex:none}' +
+      '.q-formats{display:block;margin-top:16px;color:var(--text);opacity:.85;font-size:15px;letter-spacing:.3px}' +
+      '.q-lock{margin:18px 0 0;color:var(--text);font-size:15px}' +
+      '.q-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:22px;font-size:15px;color:var(--text)}.q-badges span::before{content:"\\2713";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:7px;border-radius:50%;background:#2fbf71;color:#fff;font-size:12px;font-weight:700}' +
+      '#q-status{text-align:center}#q-body{text-align:left}' +
       '.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:28px}.q-opts label{display:block;margin-bottom:14px;color:var(--muted);font-size:15px}' +
       '.q-opts select,.q-opts input{display:block;width:100%;margin-top:6px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit}' +
       '.q-price{font-size:2.4rem;font-weight:700;color:var(--accent2);margin:4px 0}.q-table{width:100%;border-collapse:collapse;font-size:15px}' +
       '.q-table td{padding:6px 0;border-bottom:1px solid var(--line)}.q-table td:last-child{text-align:right}.q-muted{color:var(--muted);font-size:14px}' +
       '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:900px){.q-grid{grid-template-columns:1fr}}' +
       '</style>' +
-      '<label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" hidden>' +
-      '<strong>Drop your STEP file here</strong><span class="q-muted">or click to choose · STEP (.step/.stp) or STL · one part at a time</span></label>' +
-      '<p class="q-muted">🔒 Your file is read right here in your browser and is <strong>never uploaded</strong> to us or anyone else. Only the part\'s size and volume are used.</p>' +
+      '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" hidden>' +
+      '<span class="q-upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Get an Instant Quote</span>' +
+      '<span class="q-formats">STEP &bull; STP &bull; STL files &nbsp;·&nbsp; tap to choose or drag &amp; drop</span></label>' +
+      '<p class="q-lock">🔒 Your file never leaves your computer. It\'s read in your browser, not uploaded.</p>' +
+      '<div class="q-badges"><span>ITAR Registered</span><span>CMMC Level 1</span><span>5-Axis CNC</span><span>Murrieta, CA</span></div></div>' +
       '<p id="q-status" class="q-muted"></p>' +
       '<div id="q-body" class="q-hidden"><div class="q-grid"><div class="q-opts">' +
       '<h3 id="q-name"></h3><p id="q-dims" class="q-muted"></p>' +
