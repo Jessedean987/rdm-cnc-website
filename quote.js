@@ -62,14 +62,15 @@
   };
 
   // ---------------- 3D printing (edit these) ----------------
-  // Price per part = material cost x markup + post-processing per part (wash, cure, supports), never less than minPerPart.
-  // Calibrated Dec 2026 on a Xometry job: 4 parts, ~890 mL Tough 1500, $450 payout -> quotes ~$497 here.
+  // Price per part = material cost x markup (+ optional handling per part), never less than minPerPart.
+  // Resin "waste" covers supports, base and tank waste. Calibrated Dec 2026 on a real job: 4 parts of ~195 mL solid
+  // each used $266 of Tough 1500 with supports (about 2.3x the part volume). That job now quotes ~$535 (Xometry paid $450).
   var PRINT = {
-    markup: 3,
-    handlingPerPart: 25,
+    markup: 2,
+    handlingPerPart: 0,
     minPerPart: 50,
     sla: {
-      name: "3D Print – Resin (Form 4L)", envelopeMm: [353, 350, 196], waste: 1.15, minWallMm: 0.5, leadDays: 3,
+      name: "3D Print – Resin (Form 4L)", envelopeMm: [353, 350, 196], waste: 2.3, minWallMm: 0.5, leadDays: 3,
       optLabel: "Finish",
       options: { std: { name: "Standard (supports removed, cured)" } },
       materials: {   // $ per liter
