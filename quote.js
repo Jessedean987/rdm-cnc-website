@@ -106,22 +106,39 @@
     return file.arrayBuffer().then(function (buf) {
       var ext = file.name.split(".").pop().toLowerCase();
       if (ext === "stl") return { meshes: parseSTL(buf), units: "stl" };
-      if (ext !== "step" && ext !== "stp") throw new Error("Please use a STEP (.step / .stp) or STL file.");
+      if (ext !== "step" && ext !== "stp") throw new Error(file.name + ": please use a STEP (.step / .stp) or STL file.");
       return loadOcct().then(function (occt) {
         var r = occt.ReadStepFile(new Uint8Array(buf), { linearUnit: "millimeter", linearDeflectionType: "bounding_box_ratio", linearDeflection: 0.001, angularDeflection: 0.5 });
-        if (!r.success || !r.meshes.length) throw new Error("Couldn't read that STEP file. Try exporting it again as STEP AP214 or AP242.");
+        if (!r.success || !r.meshes.length) throw new Error(file.name + ": couldn't read that STEP file. Try exporting it again as STEP AP214 or AP242.");
         return {
           units: "mm",
           meshes: r.meshes.map(function (m) {
-            return { position: m.attributes.position.array, index: m.index ? m.index.array : null, faces: (m.brep_faces || []).length };
+            return { name: m.name || "", position: m.attributes.position.array, index: m.index ? m.index.array : null, faces: (m.brep_faces || []).length };
           })
         };
       });
     });
   }
 
+  // Split a file into parts: one per solid body, identical bodies grouped together.
+  function splitParts(fileName, res) {
+    if (res.units === "stl" || res.meshes.length === 1) return [{ name: fileName, meshes: res.meshes, units: res.units, count: 1 }];
+    var groups = [], byKey = {};
+    res.meshes.forEach(function (m) {
+      var g = measureMeshes([m]);
+      var key = [Math.round(g.volume), Math.round(g.area)].concat(g.size.slice().sort(function (a, b) { return a - b; }).map(function (d) { return Math.round(d * 10); })).join("|");
+      if (byKey[key]) { byKey[key].count++; return; }
+      byKey[key] = { meshes: [m], units: res.units, count: 1, label: m.name };
+      groups.push(byKey[key]);
+    });
+    if (groups.length === 1) { groups[0].name = fileName; return groups; }
+    groups.forEach(function (g, i) { g.name = fileName + " – " + (g.label || "part " + (i + 1)); });
+    return groups;
+  }
+
   // ---------------- Pricing ----------------
-  function estimate(geo, matKey, finKey, qty) {
+  // One part line. Finishing lot charges are added once per finish type at the order level.
+  function estimatePart(geo, matKey, finKey, qty) {
     var P = PRICING, mat = P.materials[matKey], fin = P.finishes[finKey];
     var dimsIn = geo.size.map(function (d) { return d / MM_PER_IN; });
     var stockIn = geo.size.map(function (d) { return (d + 2 * P.stockAllowanceMm) / MM_PER_IN; });
@@ -135,23 +152,45 @@
     var brk = P.qtyBreaks.filter(function (b) { return qty >= b.qty; })[0];
     run *= brk ? brk.factor : 1;
     var material = Math.max(stockVol * mat.density * mat.perLb * P.materialMarkup, 5);
-    var finishing = fin.lot ? (fin.lot + fin.perIn2 * areaIn2 * qty) * P.finishMarkup : 0;
+    var finishing = fin.lot ? fin.perIn2 * areaIn2 * qty * P.finishMarkup : 0;
     var subtotal = tier.setup + qty * (run + material) + finishing;
-    var total = Math.max(subtotal, P.minimumOrder);
     var sorted = dimsIn.slice().sort(function (a, b) { return b - a; });
     var tooBig = sorted.some(function (d, i) { return d > P.maxEnvelopeIn[i]; });
     return {
       dimsIn: dimsIn, partVol: partVol, areaIn2: areaIn2, removed: removed, tier: tier, cycle: cycle,
       setup: tier.setup, runEach: run, materialEach: material, finishing: finishing,
-      total: total, each: total / qty, minApplied: subtotal < P.minimumOrder, tooBig: tooBig,
+      subtotal: subtotal, each: subtotal / qty, tooBig: tooBig, finKey: finKey,
       leadDays: P.leadDays + (fin.lot ? P.finishLeadDays : 0)
     };
+  }
+
+  function estimateOrder(lines) {
+    var P = PRICING, priced = lines.filter(function (r) { return !r.tooBig; });
+    var parts = priced.reduce(function (s, r) { return s + r.subtotal; }, 0);
+    var lots = {};
+    priced.forEach(function (r) { var f = P.finishes[r.finKey]; if (f.lot) lots[r.finKey] = f.lot * P.finishMarkup; });
+    var lotTotal = Object.keys(lots).reduce(function (s, k) { return s + lots[k]; }, 0);
+    var subtotal = parts + lotTotal;
+    var total = priced.length ? Math.max(subtotal, P.minimumOrder) : 0;
+    return {
+      parts: parts, lots: lots, lotTotal: lotTotal, total: total, minAdj: total - subtotal,
+      leadDays: priced.reduce(function (m, r) { return Math.max(m, r.leadDays); }, 0),
+      unpriced: lines.length - priced.length
+    };
+  }
+
+  // Single-part convenience (kept for testing).
+  function estimate(geo, matKey, finKey, qty) {
+    var r = estimatePart(geo, matKey, finKey, qty), o = estimateOrder([r]);
+    r.total = o.total; r.minApplied = o.minAdj > 0; return r;
   }
 
   // ---------------- UI ----------------
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var money = function (n) { return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var f2 = function (n) { return n.toFixed(2); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var MAX_PARTS = 25;
 
   function mount(app) {
     var action = app.getAttribute("data-action"), email = app.getAttribute("data-email");
@@ -166,102 +205,144 @@
       '.q-formats{display:block;margin-top:16px;color:var(--text);opacity:.85;font-size:15px;letter-spacing:.3px}' +
       '.q-lock{margin:18px 0 0;color:var(--text);font-size:15px}' +
       '.q-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin-top:22px;font-size:15px;color:var(--text)}.q-badges span::before{content:"\\2713";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:7px;border-radius:50%;background:#2fbf71;color:#fff;font-size:12px;font-weight:700}' +
-      '#q-status{text-align:center}#q-body{text-align:left}' +
-      '.q-grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:28px}.q-opts label{display:block;margin-bottom:14px;color:var(--muted);font-size:15px}' +
-      '.q-opts select,.q-opts input{display:block;width:100%;margin-top:6px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit}' +
-      '.q-price{font-size:2.4rem;font-weight:700;color:var(--accent2);margin:4px 0}.q-table{width:100%;border-collapse:collapse;font-size:15px}' +
+      '#q-status{text-align:center}#q-body{text-align:left;max-width:980px;margin:28px auto 0}' +
+      '.q-part{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}' +
+      '.q-part-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.q-part-head h3{margin:0 0 4px;font-size:1.1rem;word-break:break-word}' +
+      '.q-x{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:32px;height:32px;flex:none;cursor:pointer;font-size:18px;line-height:1}.q-x:hover{color:#ff8a8a;border-color:#ff8a8a}' +
+      '.q-opts{display:grid;grid-template-columns:2fr 2fr 1fr;gap:12px;margin-top:12px}.q-opts.stl{grid-template-columns:2fr 2fr 1fr 1.3fr}' +
+      '.q-opts label{display:block;color:var(--muted);font-size:14px}' +
+      '.q-opts select,.q-opts input{display:block;width:100%;margin-top:5px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit}' +
+      '.q-line{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.q-line strong{font-size:1.25rem;color:var(--accent2)}' +
+      '.q-add{display:block;text-align:center;padding:14px;border:2px dashed var(--line);border-radius:12px;color:var(--accent2);font-weight:600;cursor:pointer;margin-bottom:22px}.q-add:hover{border-color:var(--accent)}' +
+      '.q-sum{background:var(--card);border:1px solid rgba(156,136,255,.35);border-radius:12px;padding:20px 22px}' +
+      '.q-price{font-size:2.4rem;font-weight:700;color:var(--accent2);margin:2px 0}.q-table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}' +
       '.q-table td{padding:6px 0;border-bottom:1px solid var(--line)}.q-table td:last-child{text-align:right}.q-muted{color:var(--muted);font-size:14px}' +
-      '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:900px){.q-grid{grid-template-columns:1fr}}' +
+      '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:700px){.q-opts,.q-opts.stl{grid-template-columns:1fr 1fr}}' +
       '</style>' +
-      '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" hidden>' +
+      '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" multiple hidden>' +
       '<span class="q-upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Get an Instant Quote</span>' +
-      '<span class="q-formats">STEP &bull; STP &bull; STL files &nbsp;·&nbsp; tap to choose or drag &amp; drop</span></label>' +
-      '<p class="q-lock">🔒 Your file never leaves your computer. It\'s read in your browser, not uploaded.</p>' +
+      '<span class="q-formats">STEP &bull; STP &bull; STL files &nbsp;·&nbsp; one or many parts &nbsp;·&nbsp; tap to choose or drag &amp; drop</span></label>' +
+      '<p class="q-lock">🔒 Your files never leave your computer. They\'re read in your browser, not uploaded.</p>' +
       '<div class="q-badges"><span>ITAR Registered</span><span>CMMC Level 1</span><span>5-Axis CNC</span><span>Murrieta, CA</span></div></div>' +
       '<p id="q-status" class="q-muted"></p>' +
-      '<div id="q-body" class="q-hidden"><div class="q-grid"><div class="q-opts">' +
-      '<h3 id="q-name"></h3><p id="q-dims" class="q-muted"></p>' +
-      '<label id="q-units-wrap" class="q-hidden">STL units<select id="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' +
-      '<label>Material<select id="q-mat">' + matOpts + '</select></label>' +
-      '<label>Finish<select id="q-fin">' + finOpts + '</select></label>' +
-      '<label>Quantity<input id="q-qty" type="number" min="1" value="1"></label>' +
-      '</div><div><p class="q-muted">Estimated total</p><div class="q-price" id="q-total"></div><p id="q-each" class="q-muted"></p>' +
-      '<table class="q-table" id="q-break"></table><p id="q-note" class="q-muted"></p></div></div>' +
+      '<div id="q-body" class="q-hidden">' +
+      '<h2 id="q-count" style="margin-bottom:14px"></h2><div id="q-parts"></div>' +
+      '<label class="q-add" for="q-file">+ Add more parts</label>' +
+      '<div class="q-sum"><p class="q-muted" style="margin:0">Estimated order total</p><div class="q-price" id="q-total"></div><p id="q-lead" class="q-muted" style="margin:0"></p>' +
+      '<table class="q-table" id="q-break"></table><p id="q-note" class="q-muted"></p></div>' +
       '<div class="card" style="margin-top:28px"><h3>Get a firm quote</h3>' +
-      '<p class="q-muted">This is an estimate. Send it to us and we\'ll review the part and confirm price and lead time, usually within one business day. Please email your STEP file and drawing to <a href="mailto:' + email + '">' + email + '</a> (for export-controlled/ITAR data, contact us first and we\'ll arrange a secure transfer).</p>' +
+      '<p class="q-muted">This is an estimate. Send it to us and we\'ll review your parts and confirm price and lead time, usually within one business day. Please email your STEP files and drawings to <a href="mailto:' + email + '">' + email + '</a> (for export-controlled/ITAR data, contact us first and we\'ll arrange a secure transfer).</p>' +
       '<form class="form" id="q-form" action="' + action + '" method="POST"><input type="hidden" name="_subject" value="Instant quote request – rdm-cnc.com"><input type="hidden" name="estimate_details" id="q-details">' +
       '<div class="cols2"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>' +
       '<label>Company<input name="company"></label><label>Phone<input name="phone" type="tel"></label></div>' +
       '<label>Tolerances, threads, notes<textarea name="notes" rows="3"></textarea></label>' +
       '<button class="btn" type="submit">Request Firm Quote</button></form></div></div>';
 
-    var geo = null, raw = null, fileName = "";
-    var drop = $("#q-drop", app), input = $("#q-file", app), status = $("#q-status", app);
+    var parts = [], nextId = 1, busy = Promise.resolve();
+    var drop = $("#q-drop", app), input = $("#q-file", app), status = $("#q-status", app), list = $("#q-parts", app);
 
     function setStatus(t, err) { status.textContent = t; status.className = err ? "q-err" : "q-muted"; }
 
-    function handle(file) {
-      if (!file) return;
-      fileName = file.name;
-      setStatus("Reading " + file.name + "…" + (/\.stl$/i.test(file.name) ? "" : " (first time takes a few seconds)"));
-      readFile(file).then(function (res) {
-        raw = res;
-        $("#q-units-wrap", app).classList.toggle("q-hidden", res.units !== "stl");
-        recompute();
-        setStatus("");
-        $("#q-body", app).classList.remove("q-hidden");
-      }).catch(function (e) { setStatus(e.message || String(e), true); });
+    function addPart(p) {
+      p.id = nextId++;
+      var el = document.createElement("div");
+      el.className = "q-part";
+      el.innerHTML =
+        '<div class="q-part-head"><div><h3>' + esc(p.name) + '</h3><p class="q-muted q-dims" style="margin:0"></p></div>' +
+        '<button type="button" class="q-x" title="Remove this part" aria-label="Remove ' + esc(p.name) + '">×</button></div>' +
+        '<div class="q-opts' + (p.units === "stl" ? " stl" : "") + '">' +
+        '<label>Material<select class="q-mat">' + matOpts + '</select></label>' +
+        '<label>Finish<select class="q-fin">' + finOpts + '</select></label>' +
+        '<label>Quantity<input class="q-qty" type="number" min="1" value="' + p.count + '"></label>' +
+        (p.units === "stl" ? '<label>File units<select class="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' : "") +
+        '</div><div class="q-line"><span class="q-muted q-each"></span><strong class="q-sub"></strong></div>';
+      p.el = el;
+      el.querySelector(".q-x").addEventListener("click", function () {
+        parts = parts.filter(function (x) { return x !== p; }); el.remove(); recompute();
+      });
+      Array.prototype.forEach.call(el.querySelectorAll("select,input"), function (c) { c.addEventListener("input", recompute); });
+      list.appendChild(el);
+      parts.push(p);
+    }
+
+    function handleFiles(files) {
+      files = Array.prototype.slice.call(files || []);
+      if (!files.length) return;
+      busy = busy.then(function () {
+        var errors = [];
+        return files.reduce(function (chain, file, i) {
+          return chain.then(function () {
+            if (parts.length >= MAX_PARTS) { errors.push("Online quotes are limited to " + MAX_PARTS + " parts. Email us for larger orders."); return; }
+            setStatus("Reading " + file.name + (files.length > 1 ? " (" + (i + 1) + " of " + files.length + ")" : "") + "…" + (/\.stl$/i.test(file.name) ? "" : " (first file takes a few seconds)"));
+            return readFile(file).then(function (res) {
+              splitParts(file.name, res).forEach(function (p) { if (parts.length < MAX_PARTS) addPart(p); });
+            }).catch(function (e) { errors.push(e.message || String(e)); });
+          });
+        }, Promise.resolve()).then(function () {
+          recompute();
+          setStatus(errors.filter(function (e, i, a) { return a.indexOf(e) === i; }).join(" "), errors.length > 0);
+          if (parts.length) { $("#q-body", app).classList.remove("q-hidden"); }
+        });
+      });
     }
 
     function recompute() {
-      if (!raw) return;
-      var scale = raw.units === "stl" && $("#q-units", app).value === "in" ? MM_PER_IN : 1;
-      var meshes = scale === 1 ? raw.meshes : raw.meshes.map(function (m) { return { position: Array.prototype.map.call(m.position, function (v) { return v * scale; }), index: m.index, faces: m.faces }; });
-      geo = measureMeshes(meshes);
-      var matKey = $("#q-mat", app).value, finSel = $("#q-fin", app);
-      var mat = PRICING.materials[matKey];
-      Array.prototype.forEach.call(finSel.options, function (o) {
-        o.disabled = !!(PRICING.finishes[o.value].aluminumOnly && !mat.aluminum);
+      $("#q-body", app).classList.toggle("q-hidden", !parts.length);
+      if (!parts.length) { $("#q-details", app).value = ""; return; }
+      var lines = parts.map(function (p) {
+        var el = p.el, unitsSel = el.querySelector(".q-units");
+        var scale = unitsSel && unitsSel.value === "in" ? MM_PER_IN : 1;
+        var meshes = scale === 1 ? p.meshes : p.meshes.map(function (m) { return { position: Array.prototype.map.call(m.position, function (v) { return v * scale; }), index: m.index, faces: m.faces }; });
+        var geo = measureMeshes(meshes);
+        var matKey = el.querySelector(".q-mat").value, finSel = el.querySelector(".q-fin");
+        var mat = PRICING.materials[matKey];
+        Array.prototype.forEach.call(finSel.options, function (o) { o.disabled = !!(PRICING.finishes[o.value].aluminumOnly && !mat.aluminum); });
+        if (finSel.selectedOptions[0].disabled) finSel.value = "none";
+        var qty = Math.max(1, Math.floor(+el.querySelector(".q-qty").value || 1));
+        var r = estimatePart(geo, matKey, finSel.value, qty);
+        r.p = p; r.geo = geo; r.qty = qty; r.mat = mat;
+        el.querySelector(".q-dims").textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  " + r.tier.name + " part";
+        if (r.tooBig) {
+          el.querySelector(".q-each").textContent = "Larger than we quote online. We'll price this one by hand.";
+          el.querySelector(".q-sub").textContent = "Call us";
+        } else {
+          el.querySelector(".q-each").textContent = money(r.each) + " each × " + qty;
+          el.querySelector(".q-sub").textContent = money(r.subtotal);
+        }
+        return r;
       });
-      if (finSel.selectedOptions[0].disabled) finSel.value = "none";
-      var qty = Math.max(1, Math.floor(+$("#q-qty", app).value || 1));
-      var r = estimate(geo, matKey, finSel.value, qty);
-      $("#q-name", app).textContent = fileName;
-      $("#q-dims", app).textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  " + r.tier.name + " part" + (geo.bodies > 1 ? "  ·  ⚠ file has " + geo.bodies + " bodies; quote each part separately for best accuracy" : "");
-      if (r.tooBig) {
-        $("#q-total", app).textContent = "Call us";
-        $("#q-each", app).textContent = "This part is larger than we quote online. Request a firm quote below.";
-        $("#q-break", app).innerHTML = ""; $("#q-note", app).textContent = "";
-      } else {
-        $("#q-total", app).textContent = money(r.total);
-        $("#q-each", app).textContent = money(r.each) + " each × " + qty + "  ·  ships in about " + r.leadDays + " business days";
-        $("#q-break", app).innerHTML =
-          "<tr><td>Setup &amp; programming (one time)</td><td>" + money(r.setup) + "</td></tr>" +
-          "<tr><td>Machining (" + Math.round(r.cycle) + " min/part)</td><td>" + money(r.runEach * qty) + "</td></tr>" +
-          "<tr><td>Material (" + mat.name + ")</td><td>" + money(r.materialEach * qty) + "</td></tr>" +
-          (r.finishing ? "<tr><td>" + PRICING.finishes[finSel.value].name + "</td><td>" + money(r.finishing) + "</td></tr>" : "");
-        $("#q-note", app).textContent = (r.minApplied ? "Includes our " + money(PRICING.minimumOrder) + " minimum order. " : "") +
-          "Estimate assumes standard tolerances (±0.005\") and no special threads or inspection. Final price confirmed after review.";
-      }
-      $("#q-details", app).value = [
-        "File: " + fileName,
-        "Size (in): " + r.dimsIn.map(f2).join(" x "),
-        "Part volume (in3): " + f2(r.partVol) + " | Surface area (in2): " + f2(r.areaIn2) + " | CAD faces: " + geo.faces + " | Bodies: " + geo.bodies,
-        "Complexity: " + r.tier.name + " | Est. cycle: " + Math.round(r.cycle) + " min",
-        "Material: " + mat.name + " | Finish: " + PRICING.finishes[finSel.value].name + " | Qty: " + qty,
-        "Estimate: " + (r.tooBig ? "over online size limit" : money(r.total) + " total (" + money(r.each) + " each)")
-      ].join("\n");
+      var o = estimateOrder(lines);
+      var n = parts.length;
+      $("#q-count", app).textContent = "Your parts (" + n + ")";
+      $("#q-total", app).textContent = o.total ? money(o.total) + (o.unpriced ? " +" : "") : "Call us";
+      $("#q-lead", app).textContent = o.leadDays ? "Ships in about " + o.leadDays + " business days" : "";
+      var rows = "<tr><td>Parts (" + lines.filter(function (r) { return !r.tooBig; }).length + " line" + (lines.length === 1 ? "" : "s") + ", includes setup &amp; material)</td><td>" + money(o.parts) + "</td></tr>";
+      Object.keys(o.lots).forEach(function (k) { rows += "<tr><td>" + PRICING.finishes[k].name + " batch charge</td><td>" + money(o.lots[k]) + "</td></tr>"; });
+      if (o.minAdj > 0.005) rows += "<tr><td>Minimum order adjustment</td><td>" + money(o.minAdj) + "</td></tr>";
+      if (o.unpriced) rows += "<tr><td>" + o.unpriced + " oversized part" + (o.unpriced > 1 ? "s" : "") + "</td><td>quoted by hand</td></tr>";
+      $("#q-break", app).innerHTML = rows;
+      $("#q-note", app).textContent = (o.minAdj > 0.005 ? "Our minimum order is " + money(PRICING.minimumOrder) + ". " : "") +
+        "Estimate assumes standard tolerances (±0.005\") and no special threads or inspection. Final price confirmed after review.";
+      $("#q-details", app).value = lines.map(function (r, i) {
+        return [
+          "PART " + (i + 1) + ": " + r.p.name,
+          "  Size (in): " + r.dimsIn.map(f2).join(" x ") + " | Volume (in3): " + f2(r.partVol) + " | Area (in2): " + f2(r.areaIn2) + " | CAD faces: " + r.geo.faces,
+          "  Complexity: " + r.tier.name + " | Est. cycle: " + Math.round(r.cycle) + " min",
+          "  Material: " + r.mat.name + " | Finish: " + PRICING.finishes[r.finKey].name + " | Qty: " + r.qty,
+          "  Estimate: " + (r.tooBig ? "over online size limit" : money(r.subtotal) + " (" + money(r.each) + " each)")
+        ].join("\n");
+      }).join("\n") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
+        (o.lotTotal ? " (incl. finishing batch charges " + money(o.lotTotal) + ")" : "") + (o.minAdj > 0.005 ? " (incl. minimum order adjustment)" : "");
     }
 
-    input.addEventListener("change", function () { handle(input.files[0]); });
+    input.addEventListener("change", function () { handleFiles(input.files); input.value = ""; });
     ["dragover", "dragenter"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
     ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove("over"); }); });
-    drop.addEventListener("drop", function (e) { e.preventDefault(); handle(e.dataTransfer.files[0]); });
-    ["q-mat", "q-fin", "q-qty", "q-units"].forEach(function (id) { $("#" + id, app).addEventListener("input", recompute); });
+    drop.addEventListener("drop", function (e) { e.preventDefault(); handleFiles(e.dataTransfer.files); });
   }
 
   // exposed for testing
-  window.RDMQuote = { PRICING: PRICING, measureMeshes: measureMeshes, estimate: estimate, parseSTL: parseSTL };
+  window.RDMQuote = { PRICING: PRICING, measureMeshes: measureMeshes, estimate: estimate, estimatePart: estimatePart, estimateOrder: estimateOrder, splitParts: splitParts, parseSTL: parseSTL };
   var app = document.getElementById("quote-app");
   if (app) mount(app);
 })();
