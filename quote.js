@@ -190,7 +190,7 @@
   var money = function (n) { return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var f2 = function (n) { return n.toFixed(2); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var MAX_PARTS = 25;
+  var MAX_PARTS = 25, MAX_PRINTS = 10, MAX_PRINT_MB = 25;
 
   function mount(app) {
     var action = app.getAttribute("data-action"), email = app.getAttribute("data-email");
@@ -217,22 +217,28 @@
       '.q-sum{background:var(--card);border:1px solid rgba(156,136,255,.35);border-radius:12px;padding:20px 22px}' +
       '.q-price{font-size:2.4rem;font-weight:700;color:var(--accent2);margin:2px 0}.q-table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}' +
       '.q-table td{padding:6px 0;border-bottom:1px solid var(--line)}.q-table td:last-child{text-align:right}.q-muted{color:var(--muted);font-size:14px}' +
+      '.q-print{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px;font-size:14px;color:var(--muted)}.q-print input{font-size:14px;color:var(--text);max-width:100%}.q-print.off{opacity:.45}' +
+      '.q-itar{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid #e0a43a;border-radius:10px;padding:14px 16px;margin-bottom:16px;cursor:pointer;font-size:15px}.q-itar input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#e0a43a}' +
+      '.q-itar-note{background:rgba(224,164,58,.12);border:1px solid rgba(224,164,58,.5);border-radius:10px;padding:12px 16px;margin:-6px 0 16px;font-size:14px}' +
       '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:700px){.q-opts,.q-opts.stl{grid-template-columns:1fr 1fr}}' +
       '</style>' +
       '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" multiple hidden>' +
       '<span class="q-upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Get an Instant Quote</span>' +
       '<span class="q-formats">STEP &bull; STP &bull; STL files &nbsp;·&nbsp; one or many parts &nbsp;·&nbsp; tap to choose or drag &amp; drop</span></label>' +
-      '<p class="q-lock">🔒 Your files never leave your computer. They\'re read in your browser, not uploaded.</p>' +
+      '<p class="q-lock">🔒 Your 3D models never leave your computer. They\'re read in your browser, not uploaded.</p>' +
       '<div class="q-badges"><span>ITAR Registered</span><span>CMMC Level 1</span><span>5-Axis CNC</span><span>Murrieta, CA</span></div></div>' +
       '<p id="q-status" class="q-muted"></p>' +
       '<div id="q-body" class="q-hidden">' +
-      '<h2 id="q-count" style="margin-bottom:14px"></h2><div id="q-parts"></div>' +
+      '<h2 id="q-count" style="margin-bottom:14px"></h2>' +
+      '<label class="q-itar"><input type="checkbox" id="q-itar" name="export_controlled" value="YES - ITAR/EAR controlled" form="q-form"><span><strong>This order includes export-controlled (ITAR/EAR) parts or drawings.</strong><br><span class="q-muted">Check this before attaching anything. Your instant price still works because your 3D models stay on your computer.</span></span></label>' +
+      '<div id="q-itar-note" class="q-itar-note q-hidden">Export-controlled: <strong>do not attach drawings here.</strong> Print uploads are turned off. Submit your request below and we\'ll contact you to arrange a secure transfer of your technical data.</div>' +
+      '<div id="q-parts"></div>' +
       '<label class="q-add" for="q-file">+ Add more parts</label>' +
       '<div class="q-sum"><p class="q-muted" style="margin:0">Estimated order total</p><div class="q-price" id="q-total"></div><p id="q-lead" class="q-muted" style="margin:0"></p>' +
       '<table class="q-table" id="q-break"></table><p id="q-note" class="q-muted"></p></div>' +
       '<div class="card" style="margin-top:28px"><h3>Get a firm quote</h3>' +
-      '<p class="q-muted">This is an estimate. Send it to us and we\'ll review your parts and confirm price and lead time, usually within one business day. Please email your STEP files and drawings to <a href="mailto:' + email + '">' + email + '</a> (for export-controlled/ITAR data, contact us first and we\'ll arrange a secure transfer).</p>' +
-      '<form class="form" id="q-form" action="' + action + '" method="POST"><input type="hidden" name="_subject" value="Instant quote request – rdm-cnc.com"><input type="hidden" name="estimate_details" id="q-details">' +
+      '<p class="q-muted">This is an estimate. Send it to us and we\'ll review your parts and confirm price and lead time, usually within one business day. Prints you attached above are sent with this request. We\'ll follow up for your STEP files, or you can email them to <a href="mailto:' + email + '">' + email + '</a> (not for export-controlled data).</p>' +
+      '<form class="form" id="q-form" action="' + action + '" method="POST" enctype="multipart/form-data"><input type="hidden" name="_subject" id="q-subject" value="Instant quote request – rdm-cnc.com"><input type="hidden" name="estimate_details" id="q-details">' +
       '<div class="cols2"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>' +
       '<label>Company<input name="company"></label><label>Phone<input name="phone" type="tel"></label></div>' +
       '<label>Tolerances, threads, notes<textarea name="notes" rows="3"></textarea></label>' +
@@ -242,6 +248,14 @@
     var drop = $("#q-drop", app), input = $("#q-file", app), status = $("#q-status", app), list = $("#q-parts", app);
 
     function setStatus(t, err) { status.textContent = t; status.className = err ? "q-err" : "q-muted"; }
+
+    function itarOn() { return $("#q-itar", app).checked; }
+    function applyItar(el) {
+      var on = itarOn(), f = el.querySelector(".q-printfile");
+      if (on) f.value = "";
+      f.disabled = on;
+      el.querySelector(".q-print").classList.toggle("off", on);
+    }
 
     function addPart(p) {
       p.id = nextId++;
@@ -255,8 +269,15 @@
         '<label>Finish<select class="q-fin">' + finOpts + '</select></label>' +
         '<label>Quantity<input class="q-qty" type="number" min="1" value="' + p.count + '"></label>' +
         (p.units === "stl" ? '<label>File units<select class="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' : "") +
-        '</div><div class="q-line"><span class="q-muted q-each"></span><strong class="q-sub"></strong></div>';
+        '</div><label class="q-print"><span>📄 Print / drawing (PDF, optional):</span><input type="file" class="q-printfile" form="q-form" name="print_part_' + p.id + '" accept=".pdf,.png,.jpg,.jpeg"></label>' +
+        '<div class="q-line"><span class="q-muted q-each"></span><strong class="q-sub"></strong></div>';
       p.el = el;
+      applyItar(el);
+      el.querySelector(".q-printfile").addEventListener("change", function () {
+        var f = this.files[0];
+        if (f && f.size > MAX_PRINT_MB * 1048576) { alert(f.name + " is over " + MAX_PRINT_MB + " MB. Please email it instead."); this.value = ""; }
+        recompute();
+      });
       el.querySelector(".q-x").addEventListener("click", function () {
         parts = parts.filter(function (x) { return x !== p; }); el.remove(); recompute();
       });
@@ -329,13 +350,25 @@
           "  Size (in): " + r.dimsIn.map(f2).join(" x ") + " | Volume (in3): " + f2(r.partVol) + " | Area (in2): " + f2(r.areaIn2) + " | CAD faces: " + r.geo.faces,
           "  Complexity: " + r.tier.name + " | Est. cycle: " + Math.round(r.cycle) + " min",
           "  Material: " + r.mat.name + " | Finish: " + PRICING.finishes[r.finKey].name + " | Qty: " + r.qty,
-          "  Estimate: " + (r.tooBig ? "over online size limit" : money(r.subtotal) + " (" + money(r.each) + " each)")
+          "  Estimate: " + (r.tooBig ? "over online size limit" : money(r.subtotal) + " (" + money(r.each) + " each)"),
+          "  Print: " + (function () { var f = r.p.el.querySelector(".q-printfile").files[0]; return f ? "attached (" + f.name + ")" : (itarOn() ? "export-controlled, arrange secure transfer" : "none attached"); })()
         ].join("\n");
-      }).join("\n") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
+      }).join("\n") + (itarOn() ? "\n*** EXPORT-CONTROLLED (ITAR/EAR): customer says this order includes controlled data. No drawings were uploaded. ***" : "") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
         (o.lotTotal ? " (incl. finishing batch charges " + money(o.lotTotal) + ")" : "") + (o.minAdj > 0.005 ? " (incl. minimum order adjustment)" : "");
     }
 
     input.addEventListener("change", function () { handleFiles(input.files); input.value = ""; });
+    $("#q-itar", app).addEventListener("change", function () {
+      parts.forEach(function (p) { applyItar(p.el); });
+      $("#q-itar-note", app).classList.toggle("q-hidden", !itarOn());
+      $("#q-subject", app).value = (itarOn() ? "ITAR/EXPORT-CONTROLLED " : "") + "Instant quote request – rdm-cnc.com";
+      recompute();
+    });
+    $("#q-form", app).addEventListener("submit", function (e) {
+      recompute();
+      var n = Array.prototype.filter.call(app.querySelectorAll(".q-printfile"), function (f) { return !f.disabled && f.files.length; }).length;
+      if (n > MAX_PRINTS) { e.preventDefault(); alert("You can attach up to " + MAX_PRINTS + " prints per request. Please remove some and email the rest."); }
+    });
     ["dragover", "dragenter"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
     ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove("over"); }); });
     drop.addEventListener("drop", function (e) { e.preventDefault(); handleFiles(e.dataTransfer.files); });
