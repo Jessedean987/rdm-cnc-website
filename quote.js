@@ -62,9 +62,11 @@
   };
 
   // ---------------- 3D printing (edit these) ----------------
-  // Price per part = material cost x markup, never less than minPerPart.
+  // Price per part = material cost x markup + post-processing per part (wash, cure, supports), never less than minPerPart.
+  // Calibrated Dec 2026 on a Xometry job: 4 parts, ~890 mL Tough 1500, $450 payout -> quotes ~$497 here.
   var PRINT = {
-    markup: 2,
+    markup: 3,
+    handlingPerPart: 25,
     minPerPart: 50,
     sla: {
       name: "3D Print – Resin (Form 4L)", envelopeMm: [353, 350, 196], waste: 1.15, minWallMm: 0.5, leadDays: 3,
@@ -507,7 +509,7 @@
       var shell = Math.min(geo.volume, geo.area * C.wallMm), fill = C.options[optKey].v;
       r.amount = (shell + (geo.volume - shell) * fill) * C.supportWaste / 1000 * m.density; r.unit = "g filament"; r.matCost = r.amount / 1000 * m.perKg;
     }
-    var raw = r.matCost * PRINT.markup;
+    var raw = r.matCost * PRINT.markup + PRINT.handlingPerPart;
     r.each = Math.max(raw, PRINT.minPerPart); r.minApplied = raw < PRINT.minPerPart; r.subtotal = r.each * qty;
     return r;
   }
