@@ -61,6 +61,37 @@
     }
   };
 
+  // ---------------- 3D printing (edit these) ----------------
+  // Price per part = material cost x markup, never less than minPerPart.
+  var PRINT = {
+    markup: 2,
+    minPerPart: 50,
+    sla: {
+      name: "3D Print – Resin (Form 4L)", envelopeMm: [353, 350, 196], waste: 1.15, minWallMm: 0.5, leadDays: 3,
+      optLabel: "Finish",
+      options: { std: { name: "Standard (supports removed, cured)" } },
+      materials: {   // $ per liter
+        grey: { name: "Grey Resin V5", perL: 79 }, black: { name: "Black Resin V5", perL: 79 },
+        white: { name: "White Resin V5", perL: 79 }, clear: { name: "Clear Resin V5", perL: 79 },
+        tough1500: { name: "Tough 1500 Resin V2", perL: 149 }, tough2000: { name: "Tough 2000 Resin V2", perL: 149 },
+        rigid4000: { name: "Rigid 4000 Resin", perL: 229 }, rigid10k: { name: "Rigid 10K Resin", perL: 299 }
+      }
+    },
+    fdm: {
+      name: "3D Print – FDM (Bambu H2D)", envelopeMm: [325, 325, 320], wallMm: 1.2, supportWaste: 1.1, minWallMm: 0.8, leadDays: 3,
+      optLabel: "Infill",
+      options: { std: { name: "Standard (15% infill)", v: 0.15 }, strong: { name: "Strong (40% infill)", v: 0.4 }, solid: { name: "Solid (100% infill)", v: 1 } },
+      materials: {   // $ per kg, density g/cm3
+        pla: { name: "PLA", perKg: 20, density: 1.24 }, petg: { name: "PETG", perKg: 20, density: 1.27 },
+        abs: { name: "ABS", perKg: 20, density: 1.04 }, asa: { name: "ASA (UV resistant)", perKg: 30, density: 1.07 },
+        pc: { name: "PC (polycarbonate)", perKg: 40, density: 1.2 }, tpu: { name: "TPU 95A (flexible)", perKg: 42, density: 1.22 },
+        placf: { name: "PLA-CF (carbon fiber)", perKg: 32, density: 1.26 }, petgcf: { name: "PETG-CF (carbon fiber)", perKg: 32, density: 1.29 },
+        pa6cf: { name: "PA6-CF (nylon carbon fiber)", perKg: 43, density: 1.2 }, pahtcf: { name: "PAHT-CF (high-temp nylon CF)", perKg: 50, density: 1.2 },
+        pa6gf: { name: "PA6-GF (nylon glass fiber)", perKg: 60, density: 1.35 }
+      }
+    }
+  };
+
   var OCCT_URL = "https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/";
   function fmtIn(v) { return v >= 0.001 ? v.toFixed(3).replace(/^0/, "") : v.toFixed(4).replace(/^0/, ""); }
   var MM3_PER_IN3 = 16387.064, MM2_PER_IN2 = 645.16, MM_PER_IN = 25.4;
@@ -463,16 +494,36 @@
     };
   }
 
+  // One 3D-printed part line.
+  function estimatePrintPart(geo, proc, matKey, optKey, qty) {
+    var C = PRINT[proc], m = C.materials[matKey];
+    var sorted = geo.size.slice().sort(function (a, b) { return b - a; });
+    var r = {
+      proc: proc, dimsIn: geo.size.map(function (d) { return d / MM_PER_IN; }), partVol: geo.volume / MM3_PER_IN3, areaIn2: geo.area / MM2_PER_IN2,
+      tooBig: sorted.some(function (d, i) { return d > C.envelopeMm[i]; }), finKey: optKey, leadDays: C.leadDays, adj: [], adjAmount: 0
+    };
+    if (proc === "sla") { r.amount = geo.volume / 1000 * C.waste; r.unit = "mL resin"; r.matCost = r.amount / 1000 * m.perL; }
+    else {
+      var shell = Math.min(geo.volume, geo.area * C.wallMm), fill = C.options[optKey].v;
+      r.amount = (shell + (geo.volume - shell) * fill) * C.supportWaste / 1000 * m.density; r.unit = "g filament"; r.matCost = r.amount / 1000 * m.perKg;
+    }
+    var raw = r.matCost * PRINT.markup;
+    r.each = Math.max(raw, PRINT.minPerPart); r.minApplied = raw < PRINT.minPerPart; r.subtotal = r.each * qty;
+    return r;
+  }
+
   function estimateOrder(lines) {
     var P = PRICING, priced = lines.filter(function (r) { return !r.tooBig; });
+    var cnc = priced.filter(function (r) { return (r.proc || "cnc") === "cnc"; });
     var parts = priced.reduce(function (s, r) { return s + r.subtotal; }, 0);
     var lots = {};
-    priced.forEach(function (r) { var f = P.finishes[r.finKey]; if (f.lot) lots[r.finKey] = f.lot * P.finishMarkup; });
+    cnc.forEach(function (r) { var f = P.finishes[r.finKey]; if (f.lot) lots[r.finKey] = f.lot * P.finishMarkup; });
     var lotTotal = Object.keys(lots).reduce(function (s, k) { return s + lots[k]; }, 0);
-    var subtotal = parts + lotTotal;
-    var total = priced.length ? Math.max(subtotal, P.minimumOrder) : 0;
+    var cncTotal = cnc.reduce(function (s, r) { return s + r.subtotal; }, 0) + lotTotal;
+    var minAdj = cnc.length ? Math.max(0, P.minimumOrder - cncTotal) : 0;   // the order minimum applies to machined parts
+    var total = priced.length ? parts + lotTotal + minAdj : 0;
     return {
-      parts: parts, lots: lots, lotTotal: lotTotal, total: total, minAdj: total - subtotal,
+      parts: parts, lots: lots, lotTotal: lotTotal, total: total, minAdj: minAdj,
       leadDays: priced.reduce(function (m, r) { return Math.max(m, r.leadDays); }, 0),
       unpriced: lines.length - priced.length
     };
@@ -508,7 +559,9 @@
       '.q-part{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}' +
       '.q-part-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.q-part-head h3{margin:0 0 4px;font-size:1.1rem;word-break:break-word}' +
       '.q-x{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;width:32px;height:32px;flex:none;cursor:pointer;font-size:18px;line-height:1}.q-x:hover{color:#ff8a8a;border-color:#ff8a8a}' +
-      '.q-opts{display:grid;grid-template-columns:2fr 2fr 1fr;gap:12px;margin-top:12px}.q-opts.stl{grid-template-columns:2fr 2fr 1fr 1.3fr}' +
+      '.q-opts{display:grid;grid-template-columns:1.6fr 2fr 2fr 1fr;gap:12px;margin-top:12px}.q-opts.stl{grid-template-columns:1.6fr 2fr 2fr 1fr 1.3fr}' +
+      '.q-procs{display:inline-flex;gap:4px;padding:4px;margin:0 auto 18px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line)}' +
+      '.q-procs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:9px 18px;border-radius:7px;cursor:pointer}.q-procs button.on{background:var(--accent);color:#fff}' +
       '.q-opts label{display:block;color:var(--muted);font-size:14px}' +
       '.q-opts select,.q-opts input{display:block;width:100%;margin-top:5px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:inherit}' +
       '.q-line{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.q-line strong{font-size:1.25rem;color:var(--accent2)}' +
@@ -522,13 +575,14 @@
       '.q-ana{margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(47,191,113,.07);border:1px solid rgba(47,191,113,.35);font-size:14px}.q-ana h4{margin:0 0 6px;font-size:14px;color:#6fe0a3}' +
       '.q-ana ul{margin:0;padding-left:18px}.q-ana li{margin:2px 0}.q-ana .warn{color:#f0c060}.q-ana details{margin-top:6px}.q-ana summary{cursor:pointer;color:var(--accent2)}' +
       '.q-adj{display:block;font-size:13px;color:#f0c060;margin-top:2px}' +
-      '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:700px){.q-opts,.q-opts.stl{grid-template-columns:1fr 1fr}}' +
+      '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:700px){.q-opts,.q-opts.stl{grid-template-columns:1fr 1fr}.q-procs button{padding:8px 12px}}' +
       '</style>' +
-      '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" multiple hidden>' +
+      '<div class="q-card"><div class="q-procs" role="group" aria-label="What are you making?"><button type="button" data-proc="cnc" class="on">CNC Machining</button><button type="button" data-proc="sla">3D Printing</button></div>' +
+      '<label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" multiple hidden>' +
       '<span class="q-upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>Get an Instant Quote</span>' +
       '<span class="q-formats">STEP &bull; STP &bull; STL files &nbsp;·&nbsp; one or many parts &nbsp;·&nbsp; tap to choose or drag &amp; drop</span></label>' +
       '<p class="q-lock">🔒 Your 3D models never leave your computer. They\'re read in your browser, not uploaded.</p>' +
-      '<div class="q-badges"><span>ITAR Registered</span><span>CMMC Level 1</span><span>5-Axis CNC</span><span>Murrieta, CA</span></div></div>' +
+      '<div class="q-badges"><span>ITAR Registered</span><span>CMMC Level 1</span><span>5-Axis CNC</span><span>Resin &amp; FDM 3D Printing</span><span>Murrieta, CA</span></div></div>' +
       '<p id="q-status" class="q-muted"></p>' +
       '<div id="q-body" class="q-hidden">' +
       '<h2 id="q-count" style="margin-bottom:14px"></h2>' +
@@ -600,8 +654,8 @@
           $("#q-itar-ask", app).scrollIntoView({ block: "center", behavior: "smooth" });
         }
         var el = p.el, matSel = el.querySelector(".q-mat"), finSel = el.querySelector(".q-fin");
-        if (a.material) matSel.value = a.material;
-        if (a.finish && !(PRICING.finishes[a.finish].aluminumOnly && !PRICING.materials[matSel.value].aluminum)) finSel.value = a.finish;
+        if (a.material && p.proc === "cnc") matSel.value = a.material;
+        if (a.finish && p.proc === "cnc" && !(PRICING.finishes[a.finish].aluminumOnly && !PRICING.materials[matSel.value].aluminum)) finSel.value = a.finish;
         recompute();
       }).catch(function () {
         if (token !== p.printToken) return;
@@ -640,6 +694,21 @@
         '<p class="q-muted" style="margin:6px 0 0">Read automatically. Please check it. You can change material and finish above.</p>';
     }
 
+    var defaultProc = app.getAttribute("data-process") || "cnc";
+    function setProc(p, proc) {
+      var el = p.el, mat = el.querySelector(".q-mat"), fin = el.querySelector(".q-fin");
+      if (proc === p.proc && p.procSet) return;
+      p.proc = proc; p.procSet = true;
+      el.querySelector(".q-proc").value = proc;
+      if (proc === "cnc") { mat.innerHTML = matOpts; fin.innerHTML = finOpts; el.querySelector(".q-fin-label").textContent = "Finish"; }
+      else {
+        var C = PRINT[proc];
+        mat.innerHTML = Object.keys(C.materials).map(function (k) { return '<option value="' + k + '">' + C.materials[k].name + "</option>"; }).join("");
+        fin.innerHTML = Object.keys(C.options).map(function (k) { return '<option value="' + k + '">' + C.options[k].name + "</option>"; }).join("");
+        el.querySelector(".q-fin-label").textContent = C.optLabel;
+      }
+    }
+
     function addPart(p) {
       p.id = nextId++;
       var el = document.createElement("div");
@@ -648,14 +717,18 @@
         '<div class="q-part-head"><div><h3>' + esc(p.name) + '</h3><p class="q-muted q-dims" style="margin:0"></p></div>' +
         '<button type="button" class="q-x" title="Remove this part" aria-label="Remove ' + esc(p.name) + '">×</button></div>' +
         '<div class="q-opts' + (p.units === "stl" ? " stl" : "") + '">' +
+        '<label>Process<select class="q-proc"><option value="cnc">CNC Machining</option><option value="sla">3D Print – Resin (SLA)</option><option value="fdm">3D Print – FDM</option></select></label>' +
         '<label>Material<select class="q-mat">' + matOpts + '</select></label>' +
-        '<label>Finish<select class="q-fin">' + finOpts + '</select></label>' +
+        '<label><span class="q-fin-label">Finish</span><select class="q-fin">' + finOpts + '</select></label>' +
         '<label>Quantity<input class="q-qty" type="number" min="1" value="' + p.count + '"></label>' +
         (p.units === "stl" ? '<label>File units<select class="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' : "") +
         '</div><label class="q-print"><span>📄 Print / drawing (PDF, optional):</span><input type="file" class="q-printfile" form="q-form" name="print_part_' + p.id + '" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"></label>' +
         '<div class="q-ana q-hidden"></div>' +
         '<div class="q-line"><span class="q-muted"><span class="q-each"></span><span class="q-adj"></span></span><strong class="q-sub"></strong></div>';
       p.el = el;
+      p.proc = "cnc";
+      setProc(p, defaultProc);
+      el.querySelector(".q-proc").addEventListener("change", function () { setProc(p, this.value); recompute(); });
       applyItar(el);
       el.querySelector(".q-printfile").addEventListener("change", function () {
         var f = this.files[0];
@@ -694,6 +767,27 @@
       });
     }
 
+    function printLine(p, geo, scale) {
+      var el = p.el, C = PRINT[p.proc], matKey = el.querySelector(".q-mat").value, optKey = el.querySelector(".q-fin").value;
+      var qty = Math.max(1, Math.floor(+el.querySelector(".q-qty").value || 1));
+      var r = estimatePrintPart(geo, p.proc, matKey, optKey, qty);
+      var wallIn = p.minWallMm ? p.minWallMm * scale / MM_PER_IN : null;
+      r.p = p; r.geo = geo; r.qty = qty; r.mat = C.materials[matKey]; r.wallIn = wallIn;
+      var thin = wallIn && wallIn * MM_PER_IN < C.minWallMm;
+      el.querySelector(".q-dims").textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  ≈ " + Math.round(r.amount) + " " + r.unit +
+        (p.wallDone ? (wallIn ? "  ·  thinnest wall ≈ " + wallIn.toFixed(3) + " in" + (thin ? " ⚠ may be too thin to print" : "") : "") : "  ·  checking wall thickness…");
+      var ah = anaHtml(p); if (ah) showAna(p, ah);
+      el.querySelector(".q-adj").textContent = r.minApplied && !r.tooBig ? "Includes our " + money(PRINT.minPerPart) + " minimum per part" : "";
+      if (r.tooBig) {
+        el.querySelector(".q-each").textContent = "Too big for this printer (max " + C.envelopeMm.map(function (d) { return (d / MM_PER_IN).toFixed(1); }).join(" × ") + " in). Try the other 3D print process, or we'll price it by hand.";
+        el.querySelector(".q-sub").textContent = "Call us";
+      } else {
+        el.querySelector(".q-each").textContent = money(r.each) + " each × " + qty;
+        el.querySelector(".q-sub").textContent = money(r.subtotal);
+      }
+      return r;
+    }
+
     function recompute() {
       $("#q-body", app).classList.toggle("q-hidden", !parts.length);
       if (!parts.length) { $("#q-details", app).value = ""; return; }
@@ -702,6 +796,7 @@
         var scale = unitsSel && unitsSel.value === "in" ? MM_PER_IN : 1;
         var meshes = scale === 1 ? p.meshes : p.meshes.map(function (m) { return { position: Array.prototype.map.call(m.position, function (v) { return v * scale; }), index: m.index, faces: m.faces }; });
         var geo = measureMeshes(meshes);
+        if (p.proc !== "cnc") return printLine(p, geo, scale);
         var matKey = el.querySelector(".q-mat").value, finSel = el.querySelector(".q-fin");
         var mat = PRICING.materials[matKey];
         Array.prototype.forEach.call(finSel.options, function (o) { o.disabled = !!(PRICING.finishes[o.value].aluminumOnly && !mat.aluminum); });
@@ -712,7 +807,7 @@
         var r = estimatePart(geo, matKey, finSel.value, qty, {
           tolIn: a && a.tightestIn, threads: a && a.threadCount, gdt: a && a.gdt, roughness: a && a.roughness, inspection: a && a.inspection, minWallIn: wallIn
         });
-        r.p = p; r.geo = geo; r.qty = qty; r.mat = mat; r.wallIn = wallIn;
+        r.p = p; r.geo = geo; r.qty = qty; r.mat = mat; r.wallIn = wallIn; r.proc = "cnc";
         el.querySelector(".q-dims").textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  " + r.tier.name + " part" +
           (p.wallDone ? (wallIn ? "  ·  thinnest wall ≈ " + wallIn.toFixed(3) + " in" : "") : "  ·  checking wall thickness…");
         var ah = anaHtml(p); if (ah) showAna(p, ah);
@@ -731,16 +826,28 @@
       $("#q-count", app).textContent = "Your parts (" + n + ")";
       $("#q-total", app).textContent = o.total ? money(o.total) + (o.unpriced ? " +" : "") : "Call us";
       $("#q-lead", app).textContent = o.leadDays ? "Ships in about " + o.leadDays + " business days" : "";
-      var rows = "<tr><td>Parts (" + lines.filter(function (r) { return !r.tooBig; }).length + " line" + (lines.length === 1 ? "" : "s") + ", includes setup &amp; material)</td><td>" + money(o.parts) + "</td></tr>";
+      var cncN = lines.filter(function (r) { return !r.tooBig && r.proc === "cnc"; }).length, prN = lines.filter(function (r) { return !r.tooBig && r.proc !== "cnc"; }).length;
+      var cncSum = lines.reduce(function (s, r) { return s + (!r.tooBig && r.proc === "cnc" ? r.subtotal : 0); }, 0);
+      var rows = (cncN ? "<tr><td>CNC machined parts (" + cncN + " line" + (cncN === 1 ? "" : "s") + ", includes setup &amp; material)</td><td>" + money(cncSum) + "</td></tr>" : "") +
+        (prN ? "<tr><td>3D printed parts (" + prN + " line" + (prN === 1 ? "" : "s") + ")</td><td>" + money(o.parts - cncSum) + "</td></tr>" : "");
       Object.keys(o.lots).forEach(function (k) { rows += "<tr><td>" + PRICING.finishes[k].name + " batch charge</td><td>" + money(o.lots[k]) + "</td></tr>"; });
       if (o.minAdj > 0.005) rows += "<tr><td>Minimum order adjustment</td><td>" + money(o.minAdj) + "</td></tr>";
       if (o.unpriced) rows += "<tr><td>" + o.unpriced + " oversized part" + (o.unpriced > 1 ? "s" : "") + "</td><td>quoted by hand</td></tr>";
       $("#q-break", app).innerHTML = rows;
-      $("#q-note", app).textContent = (o.minAdj > 0.005 ? "Our minimum order is " + money(PRICING.minimumOrder) + ". " : "") +
-        "Parts without a print are priced at standard tolerances (±0.005\"). Prices for parts with prints include what we read from them. Final price confirmed after review.";
+      $("#q-note", app).textContent = (o.minAdj > 0.005 ? "Our minimum for machined parts is " + money(PRICING.minimumOrder) + ". " : "") +
+        (cncN ? "Machined parts without a print are priced at standard tolerances (±0.005\"); prices for parts with prints include what we read from them. " : "") +
+        (prN ? "3D printed parts have a " + money(PRINT.minPerPart) + " minimum per part. " : "") + "Final price confirmed after review.";
       $("#q-details", app).value = lines.map(function (r, i) {
+        if (r.proc !== "cnc") return [
+          "PART " + (i + 1) + ": " + r.p.name + "  [" + PRINT[r.proc].name + "]",
+          "  Size (in): " + r.dimsIn.map(f2).join(" x ") + " | Volume (in3): " + f2(r.partVol) + " | Est. material: " + Math.round(r.amount) + " " + r.unit,
+          "  Material: " + r.mat.name + " | " + PRINT[r.proc].optLabel + ": " + PRINT[r.proc].options[r.finKey].name + " | Qty: " + r.qty,
+          "  Estimate: " + (r.tooBig ? "too big for printer" : money(r.subtotal) + " (" + money(r.each) + " each" + (r.minApplied ? ", $" + PRINT.minPerPart + " min applied" : "") + ")"),
+          "  Print: " + (function () { var f = r.p.el.querySelector(".q-printfile").files[0]; return f ? "attached (" + f.name + ")" : (itarOn() ? "export-controlled, arrange secure transfer" : "none attached"); })(),
+          "  Thinnest wall (from model): " + (r.wallIn ? r.wallIn.toFixed(3) + " in" : "n/a")
+        ].join("\n");
         return [
-          "PART " + (i + 1) + ": " + r.p.name,
+          "PART " + (i + 1) + ": " + r.p.name + "  [CNC Machining]",
           "  Size (in): " + r.dimsIn.map(f2).join(" x ") + " | Volume (in3): " + f2(r.partVol) + " | Area (in2): " + f2(r.areaIn2) + " | CAD faces: " + r.geo.faces,
           "  Complexity: " + r.tier.name + " | Est. cycle: " + Math.round(r.cycle) + " min",
           "  Material: " + r.mat.name + " | Finish: " + PRICING.finishes[r.finKey].name + " | Qty: " + r.qty,
@@ -759,6 +866,14 @@
     }
 
     input.addEventListener("change", function () { handleFiles(input.files); input.value = ""; });
+    function setDefault(proc) {
+      defaultProc = proc;
+      Array.prototype.forEach.call(app.querySelectorAll(".q-procs button"), function (b) { b.classList.toggle("on", (b.getAttribute("data-proc") === "cnc") === (proc === "cnc")); });
+      parts.forEach(function (p) { setProc(p, proc); });
+      recompute();
+    }
+    Array.prototype.forEach.call(app.querySelectorAll(".q-procs button"), function (b) { b.addEventListener("click", function () { setDefault(b.getAttribute("data-proc")); }); });
+    if (defaultProc !== "cnc") setDefault(defaultProc);
     $("#q-itar", app).addEventListener("change", function () {
       if (!itarOn() && itarAuto && !itarOverride) {   // ask on the page first
         this.checked = true;
@@ -799,7 +914,7 @@
   }
 
   // exposed for testing
-  window.RDMQuote = { PRICING: PRICING, measureMeshes: measureMeshes, estimate: estimate, estimatePart: estimatePart, estimateOrder: estimateOrder, splitParts: splitParts, parseSTL: parseSTL, analyzePrint: analyzePrint, minWallThickness: minWallThickness };
+  window.RDMQuote = { PRICING: PRICING, PRINT: PRINT, estimatePrintPart: estimatePrintPart, measureMeshes: measureMeshes, estimate: estimate, estimatePart: estimatePart, estimateOrder: estimateOrder, splitParts: splitParts, parseSTL: parseSTL, analyzePrint: analyzePrint, minWallThickness: minWallThickness };
   var app = document.getElementById("quote-app");
   if (app) mount(app);
 })();

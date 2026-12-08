@@ -133,8 +133,8 @@ cards = [
 ]
 home = ('<section class="quote-hero"><div class="wrap">'
         '<p class="eyebrow">Precision 5-Axis CNC Machining · Prototypes to Production</p>'
-        '<h1>Quote CNC Parts in Seconds</h1>'
-        '<p class="lead">Upload your STEP file, get an instant price, and request your parts.</p>'
+        '<h1>Quote CNC &amp; 3D Printed Parts in Seconds</h1>'
+        '<p class="lead">Upload your STEP or STL file, get an instant price, and request your parts.</p>'
         f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'
         '</div></section>')
 home += section(
