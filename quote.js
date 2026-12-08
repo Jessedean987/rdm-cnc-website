@@ -26,13 +26,13 @@
     qtyBreaks: [ { qty: 100, factor: 0.9 }, { qty: 25, factor: 0.95 } ],
     // density lb/in³, $/lb stock, removal rate in³/min, finishing min per in² of surface
     materials: {
-      "6061":   { name: "Aluminum 6061-T6",  density: 0.0975, perLb: 5,  mrr: 3.0,  finish: 0.02,  aluminum: true },
-      "7075":   { name: "Aluminum 7075-T6",  density: 0.101,  perLb: 9,  mrr: 2.5,  finish: 0.02,  aluminum: true },
-      "304":    { name: "Stainless 304",     density: 0.289,  perLb: 6,  mrr: 0.5,  finish: 0.05 },
-      "316":    { name: "Stainless 316",     density: 0.289,  perLb: 7,  mrr: 0.45, finish: 0.05 },
-      "4140":   { name: "Steel 4140",        density: 0.284,  perLb: 3.5, mrr: 0.7, finish: 0.04 },
-      "ti64":   { name: "Titanium 6Al-4V",   density: 0.16,   perLb: 35, mrr: 0.2,  finish: 0.08 },
-      "delrin": { name: "Delrin (acetal)",   density: 0.051,  perLb: 8,  mrr: 4.0,  finish: 0.015 }
+      al6061: { name: "Aluminum 6061-T6",  density: 0.0975, perLb: 5,  mrr: 3.0,  finish: 0.02,  aluminum: true },
+      al7075: { name: "Aluminum 7075-T6",  density: 0.101,  perLb: 9,  mrr: 2.5,  finish: 0.02,  aluminum: true },
+      ss304:  { name: "Stainless 304",     density: 0.289,  perLb: 6,  mrr: 0.5,  finish: 0.05 },
+      ss316:  { name: "Stainless 316",     density: 0.289,  perLb: 7,  mrr: 0.45, finish: 0.05 },
+      st4140: { name: "Steel 4140",        density: 0.284,  perLb: 3.5, mrr: 0.7, finish: 0.04 },
+      ti64:   { name: "Titanium 6Al-4V",   density: 0.16,   perLb: 35, mrr: 0.2,  finish: 0.08 },
+      delrin: { name: "Delrin (acetal)",   density: 0.051,  perLb: 8,  mrr: 4.0,  finish: 0.015 }
     },
     // plater cost: lot charge + $ per in² of surface; we add finishMarkup
     finishes: {
