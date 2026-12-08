@@ -232,8 +232,8 @@
       for (var i = 1; i <= Math.min(pdf.numPages, 6); i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }));
       return Promise.all(pages);
     }).then(function (contents) {
-      var lines = [];
-      contents.forEach(function (tc) {
+      var lines = [], pos = [];
+      contents.forEach(function (tc, pg) {
         var rows = [];
         tc.items.forEach(function (it) {
           if (!it.str || !it.str.trim()) return;
@@ -245,16 +245,18 @@
         rows.sort(function (a, b) { return b.y - a.y; });
         rows.forEach(function (r) {
           r.items.sort(function (a, b) { return a.x - b.x; });
-          var line = "", end = null;
+          var line = "", end = null, x0 = null;
           r.items.forEach(function (it) {
             var gap = end === null ? 0 : it.x - end;
-            if (end !== null && gap > Math.max(14, r.h * 3)) { if (line.trim()) lines.push(line.replace(/\s+/g, " ").trim()); line = ""; }   // far apart: separate callout
+            if (end !== null && gap > Math.max(14, r.h * 3)) { if (line.trim()) { lines.push(line.replace(/\s+/g, " ").trim()); pos.push({ pg: pg, x: x0, y: r.y, h: r.h }); } line = ""; x0 = null; }   // far apart: separate callout
             else if (end !== null && gap > r.h * 0.15) line += " ";
+            if (x0 === null) x0 = it.x;
             line += it.s; end = it.x + it.w;
           });
-          if (line.trim()) lines.push(line.replace(/\s+/g, " ").trim());
+          if (line.trim()) { lines.push(line.replace(/\s+/g, " ").trim()); pos.push({ pg: pg, x: x0, y: r.y, h: r.h }); }
         });
       });
+      lines.pos = pos;
       return lines;
     });
   }
@@ -300,7 +302,11 @@
     function countBefore(line, idx) { var pre = line.slice(Math.max(0, idx - 40), idx), m, last = null, re = /(\d{1,3})\s*X\b/g; while ((m = re.exec(pre))) last = m; return last ? +last[1] : 0; }
     function countAfter(line, idx) { var m = line.slice(idx, idx + 50).match(/(\d{1,3})\s*(?:PLACES|PLCS|PL)\b/); return m ? +m[1] : 0; }
     U.forEach(function (l, li) {
-      var m, re, prev = U[li - 1] || "";
+      var m, re, prev = U[li - 1] || "", P = lines.pos;
+      if (P && P[li]) {   // the line directly above this one on the sheet, not just the previous line read
+        prev = "";
+        for (var k = li - 1; k >= 0; k--) { var a0 = P[k], b0 = P[li]; if (a0.pg === b0.pg && a0.y > b0.y && a0.y - b0.y < b0.h * 2.5 && Math.abs(a0.x - b0.x) < b0.h * 4) { prev = U[k]; break; } }
+      }
       var prevCount = /^(\d{1,3})\s*X\b/.test(prev) && /Ø|⌀|DIA|DRILL|THRU|TAP DRILL|C'?BORE|CSK/.test(prev) ? +prev.match(/^(\d{1,3})/)[1] : 0;
       function cnt(i) { return countBefore(l, i) || countAfter(l, i) || prevCount || 1; }
       re = /(?<![\d.\/])((?:#\s*)?\d{1,2}(?:\/\d{1,2})?)\s*-\s*(\d{1,2})(?!\d)\s*(UNC|UNF|UNEF|UNS|UN)?(?:\s*-\s*([123])\s*B)?/g;
