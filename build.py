@@ -5,7 +5,7 @@ Every page is plain HTML generated from the text in PAGES below. Edit the text h
 commit; a GitHub job runs this script and saves the updated pages. Page addresses match
 the old site so existing Google links keep working.
 """
-import html, pathlib
+import html, pathlib, hashlib
 
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT  # pages are written next to this script (repository root)
@@ -118,7 +118,8 @@ def split(text_html, img, alt, reverse=False):
     return f'<div class="{cls}"><div>{text_html}</div><img src="/images/{img}" alt="{e(alt)}" loading="lazy"></div>'
 
 
-PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining Quote | Upload a STEP File – R&D Machine LLC", "Get an instant CNC machining estimate from R&D Machine LLC. Drop in a STEP file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC Machining Quote", "Drop in a STEP file and see an estimate in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js" defer></script>'))
+QV = hashlib.md5((pathlib.Path(__file__).parent / "quote.js").read_bytes()).hexdigest()[:8]   # changes whenever quote.js changes, so browsers load the new version
+PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining Quote | Upload a STEP File – R&D Machine LLC", "Get an instant CNC machining estimate from R&D Machine LLC. Drop in a STEP file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC Machining Quote", "Drop in a STEP file and see an estimate in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
 
 # ---------------- Home ----------------
 cards = [
@@ -134,7 +135,7 @@ home = ('<section class="quote-hero"><div class="wrap">'
         '<p class="eyebrow">Precision 5-Axis CNC Machining · Prototypes to Production</p>'
         '<h1>Quote CNC Parts in Seconds</h1>'
         '<p class="lead">Upload your STEP file, get an instant price, and request your parts.</p>'
-        f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js" defer></script>'
+        f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'
         '</div></section>')
 home += section(
     '<p class="eyebrow">Services &amp; Features</p><h2>Custom Metal Fabrication - Fast Turnaround</h2>'

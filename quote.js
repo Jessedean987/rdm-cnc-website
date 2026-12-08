@@ -468,6 +468,8 @@
       '<div id="q-body" class="q-hidden">' +
       '<h2 id="q-count" style="margin-bottom:14px"></h2>' +
       '<label class="q-itar"><input type="checkbox" id="q-itar" name="export_controlled" value="YES - ITAR/EAR controlled" form="q-form"><span><strong>This order includes export-controlled (ITAR/EAR) parts or drawings.</strong><br><span class="q-muted">Check this before attaching anything. Your instant price still works because your 3D models stay on your computer.</span></span></label>' +
+      '<div id="q-itar-ask" class="q-itar-note q-hidden"><strong>Your print has export-control (ITAR/EAR) markings.</strong> Only turn this off if you\'re sure this part and its drawings are <strong>not</strong> export-controlled. Controlled technical data must not be sent through this form.' +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn ghost" id="q-itar-yes" style="padding:8px 16px">It\'s not controlled, turn it off</button><button type="button" class="btn" id="q-itar-no" style="padding:8px 16px">Keep it on</button></div></div>' +
       '<div id="q-itar-note" class="q-itar-note q-hidden">Export-controlled: <strong>do not attach drawings here.</strong> Print uploads are turned off. Submit your request below and we\'ll contact you to arrange a secure transfer of your technical data.</div>' +
       '<div id="q-parts"></div>' +
       '<label class="q-add" for="q-file">+ Add more parts</label>' +
@@ -510,7 +512,7 @@
           var cb = $("#q-itar", app);
           itarAuto = true;
           if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
-          alert("This print has export-control markings (ITAR/EAR). Export-controlled mode is now on and the print was removed from your request. Don't send controlled drawings through this form. We'll arrange a secure transfer.");
+          setStatus("This print has export-control markings (ITAR/EAR), so export-controlled mode is on and the print was removed. If the part isn't controlled, uncheck the box to turn it off.", true);
         }
         var el = p.el, matSel = el.querySelector(".q-mat"), finSel = el.querySelector(".q-fin");
         if (a.material) matSel.value = a.material;
@@ -673,15 +675,24 @@
 
     input.addEventListener("change", function () { handleFiles(input.files); input.value = ""; });
     $("#q-itar", app).addEventListener("change", function () {
-      if (!itarOn() && itarAuto && !itarOverride) {
-        if (!confirm("Your print has export-control (ITAR/EAR) markings.\n\nOnly turn this off if you're sure this part and its drawings are NOT export-controlled. Controlled technical data must not be sent through this form.\n\nTurn off export-controlled mode?")) { this.checked = true; return; }
-        itarOverride = true;
+      if (!itarOn() && itarAuto && !itarOverride) {   // ask on the page first
+        this.checked = true;
+        $("#q-itar-ask", app).classList.remove("q-hidden");
+        $("#q-itar-ask", app).scrollIntoView({ block: "nearest" });
+        return;
       }
+      $("#q-itar-ask", app).classList.add("q-hidden");
       parts.forEach(function (p) { applyItar(p.el); });
       $("#q-itar-note", app).classList.toggle("q-hidden", !itarOn());
       $("#q-subject", app).value = (itarOn() ? "ITAR/EXPORT-CONTROLLED " : "") + "Instant quote request – rdm-cnc.com";
       recompute();
     });
+    $("#q-itar-yes", app).addEventListener("click", function () {
+      itarOverride = true;
+      var cb = $("#q-itar", app); cb.checked = false; cb.dispatchEvent(new Event("change"));
+      setStatus("Export-controlled mode is off. You can attach your print again.");
+    });
+    $("#q-itar-no", app).addEventListener("click", function () { $("#q-itar-ask", app).classList.add("q-hidden"); });
     $("#q-form", app).addEventListener("submit", function (e) {
       recompute();
       var n = Array.prototype.filter.call(app.querySelectorAll(".q-printfile"), function (f) { return !f.disabled && f.files.length; }).length;
