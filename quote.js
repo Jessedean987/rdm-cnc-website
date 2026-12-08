@@ -41,10 +41,28 @@
       anoII:  { name: "Anodize Type II (color)",  lot: 175, perIn2: 0.12, aluminumOnly: true },
       anoIII: { name: "Anodize Type III (hard)",  lot: 250, perIn2: 0.25, aluminumOnly: true }
     },
-    finishMarkup: 1.25
+    finishMarkup: 1.25,
+    // Adjustments read from the customer's print and 3D model
+    adjust: {
+      tol: [  // tightest tolerance found on the print (inches, ± value)
+        { max: 0.00051, name: "Very tight tolerance", mult: 1.5,  setup: 300 },
+        { max: 0.00101, name: "Tight tolerance",      mult: 1.25, setup: 150 },
+        { max: 0.00201, name: "Moderate tolerance",   mult: 1.1,  setup: 50 }
+      ],
+      threadMinutes: 0.75,     // added cycle minutes per threaded hole
+      gdtSetup: 150,           // one-time, GD&T callouts on the print
+      fineFinishRa: 32,        // surface finish this fine (µin Ra) or finer...
+      fineFinishMult: 1.15,    // ...adds this much machining time
+      inspectionSetup: 250,    // one-time, FAI / CMM / inspection report notes
+      thinWall: [              // thinnest wall found in the 3D model (inches)
+        { max: 0.020, name: "Very thin walls", mult: 1.4 },
+        { max: 0.040, name: "Thin walls",      mult: 1.2 }
+      ]
+    }
   };
 
   var OCCT_URL = "https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/";
+  function fmtIn(v) { return v >= 0.001 ? v.toFixed(3).replace(/^0/, "") : v.toFixed(4).replace(/^0/, ""); }
   var MM3_PER_IN3 = 16387.064, MM2_PER_IN2 = 645.16, MM_PER_IN = 25.4;
 
   // ---------------- Geometry ----------------
@@ -136,10 +154,218 @@
     return groups;
   }
 
+  // ---------------- Wall thickness (from the 3D model) ----------------
+  // Shoots rays straight into the material from sample points on the surface and
+  // measures how far it is to the opposite face. Runs in small chunks so the page stays responsive.
+  function minWallThickness(meshes, done) {
+    var tris = [];
+    meshes.forEach(function (m) {
+      var p = m.position, idx = m.index, n = idx ? idx.length : p.length / 3;
+      for (var t = 0; t < n; t += 3) {
+        var a = (idx ? idx[t] : t) * 3, b = (idx ? idx[t + 1] : t + 1) * 3, c = (idx ? idx[t + 2] : t + 2) * 3;
+        tris.push(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2], p[c], p[c + 1], p[c + 2]);
+      }
+    });
+    var N = tris.length / 9;
+    if (!N || N > 400000) return done(null);
+    var T = new Float64Array(tris), NRM = new Float64Array(N * 3), cum = new Float64Array(N), vol = 0, total = 0;
+    for (var i = 0; i < N; i++) {
+      var o = i * 9, ux = T[o + 3] - T[o], uy = T[o + 4] - T[o + 1], uz = T[o + 5] - T[o + 2], vx = T[o + 6] - T[o], vy = T[o + 7] - T[o + 1], vz = T[o + 8] - T[o + 2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      NRM[i * 3] = nx / len; NRM[i * 3 + 1] = ny / len; NRM[i * 3 + 2] = nz / len;
+      total += len / 2; cum[i] = total;
+      vol += T[o] * (T[o + 4] * T[o + 8] - T[o + 5] * T[o + 7]) - T[o + 1] * (T[o + 3] * T[o + 8] - T[o + 5] * T[o + 6]) + T[o + 2] * (T[o + 3] * T[o + 7] - T[o + 4] * T[o + 6]);
+    }
+    var sgn = vol < 0 ? -1 : 1;   // make normals point out of the material
+    var S = Math.max(Math.min(1500, N, Math.floor(6e7 / N)), Math.min(200, N)), k = 0, found = [];
+    function sampleTri(u) { var lo = 0, hi = N - 1; while (lo < hi) { var mid = (lo + hi) >> 1; if (cum[mid] < u) lo = mid + 1; else hi = mid; } return lo; }
+    function chunk() {
+      var end = Math.min(k + 60, S);
+      for (; k < end; k++) {
+        var i = sampleTri((k + 0.5) / S * total), o = i * 9;
+        var nx = NRM[i * 3] * sgn, ny = NRM[i * 3 + 1] * sgn, nz = NRM[i * 3 + 2] * sgn;
+        var ox = (T[o] + T[o + 3] + T[o + 6]) / 3 - nx * 1e-4, oy = (T[o + 1] + T[o + 4] + T[o + 7]) / 3 - ny * 1e-4, oz = (T[o + 2] + T[o + 5] + T[o + 8]) / 3 - nz * 1e-4;
+        var dx = -nx, dy = -ny, dz = -nz, best = Infinity;
+        for (var j = 0; j < N; j++) {
+          if (j === i) continue;
+          var q = j * 9, e1x = T[q + 3] - T[q], e1y = T[q + 4] - T[q + 1], e1z = T[q + 5] - T[q + 2], e2x = T[q + 6] - T[q], e2y = T[q + 7] - T[q + 1], e2z = T[q + 8] - T[q + 2];
+          var px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
+          if (det > -1e-12 && det < 1e-12) continue;
+          var inv = 1 / det, sx = ox - T[q], sy = oy - T[q + 1], sz = oz - T[q + 2], u = (sx * px + sy * py + sz * pz) * inv;
+          if (u < 0 || u > 1) continue;
+          var qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) * inv;
+          if (v < 0 || u + v > 1) continue;
+          var t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+          if (t > 0.02 && t < best && (NRM[j * 3] * nx + NRM[j * 3 + 1] * ny + NRM[j * 3 + 2] * nz) * sgn < -0.5) best = t;
+        }
+        if (best < Infinity) found.push(best);
+      }
+      if (k < S) return setTimeout(chunk, 0);
+      found.sort(function (a, b) { return a - b; });
+      done(found.length ? found[Math.min(2, found.length - 1)] : null);  // 3rd-smallest, so one stray sample can't decide it
+    }
+    setTimeout(chunk, 0);
+  }
+
+  // ---------------- Print (drawing) reader ----------------
+  // The PDF is read in the customer's browser; nothing is sent until they request a firm quote.
+  var PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  var pdfPromise = null;
+  function loadPdfjs() {
+    if (pdfPromise) return pdfPromise;
+    pdfPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = PDFJS_URL + "pdf.min.js";
+      s.onload = function () { var lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS_URL + "pdf.worker.min.js"; resolve(lib); };
+      s.onerror = function () { pdfPromise = null; reject(new Error("Couldn't load the print reader.")); };
+      document.head.appendChild(s);
+    });
+    return pdfPromise;
+  }
+
+  // Rebuild readable lines from the PDF's text pieces, using their positions on the sheet.
+  function readPrintText(file) {
+    return Promise.all([loadPdfjs(), file.arrayBuffer()]).then(function (a) {
+      return a[0].getDocument({ data: new Uint8Array(a[1]) }).promise;
+    }).then(function (pdf) {
+      var pages = [];
+      for (var i = 1; i <= Math.min(pdf.numPages, 6); i++) pages.push(pdf.getPage(i).then(function (pg) { return pg.getTextContent(); }));
+      return Promise.all(pages);
+    }).then(function (contents) {
+      var lines = [];
+      contents.forEach(function (tc) {
+        var rows = [];
+        tc.items.forEach(function (it) {
+          if (!it.str || !it.str.trim()) return;
+          var h = Math.abs(it.transform[3]) || Math.abs(it.transform[0]) || 8, y = it.transform[5];
+          var row = rows.filter(function (r) { return Math.abs(r.y - y) < Math.max(1.5, h * 0.45); })[0];
+          if (!row) { row = { y: y, h: h, items: [] }; rows.push(row); }
+          row.items.push({ x: it.transform[4], s: it.str, w: it.width || it.str.length * h * 0.5 });
+        });
+        rows.sort(function (a, b) { return b.y - a.y; });
+        rows.forEach(function (r) {
+          r.items.sort(function (a, b) { return a.x - b.x; });
+          var line = "", end = null;
+          r.items.forEach(function (it) {
+            var gap = end === null ? 0 : it.x - end;
+            if (end !== null && gap > Math.max(14, r.h * 3)) { if (line.trim()) lines.push(line.replace(/\s+/g, " ").trim()); line = ""; }   // far apart: separate callout
+            else if (end !== null && gap > r.h * 0.15) line += " ";
+            line += it.s; end = it.x + it.w;
+          });
+          if (line.trim()) lines.push(line.replace(/\s+/g, " ").trim());
+        });
+      });
+      return lines;
+    });
+  }
+
+  var MAT_RULES = [
+    { key: "ti64",   re: /\bTI[- ]?6AL[- ]?4V\b|\b6AL[- ]?4V\b/ },
+    { key: "al7075", re: /\b7075(?:-T\d+)?\b/ },
+    { key: "al6061", re: /\b6061(?:-T\d+)?\b/ },
+    { key: "ss316",  re: /\b316L?\b/, ctx: true },
+    { key: "ss304",  re: /\b304L?\b/, ctx: true },
+    { key: "st4140", re: /\b4140\b/, ctx: true },
+    { key: "delrin", re: /\bDELRIN\b|\bACETAL\b|\bPOM\b/ }
+  ];
+  var MAT_CTX = /MATERIAL|MATL|MAT'L|STAINLESS|\bSS\b|CRES|AISI|ASTM|\bAMS\b|STEEL/;
+  var OTHER_MAT = /\b17-4\s*(?:PH)?|\b15-5\s*(?:PH)?|\b303\b|\b2024\b|\b6063\b|\b5052\b|\b1018\b|\b1045\b|\b4340\b|\bA2\b|\bD2\b|BRASS|\bC360\b|BRONZE|COPPER|\bC110\b|\bPEEK\b|ULTEM|NYLON|INCONEL|\b718\b|HASTELLOY|TITANIUM|UHMW|POLYCARBONATE|ACRYLIC|PTFE|TEFLON/;
+  var OTHER_FIN = [[/PASSIVAT/, "Passivation"], [/CHEM(?:ICAL)?\s*FILM|ALODINE|IRIDITE|MIL-DTL-5541|MIL-C-5541/, "Chem film"], [/BLACK\s*OXIDE/, "Black oxide"], [/POWDER\s*COAT/, "Powder coat"], [/ELECTROLESS|NICKEL\s*PLAT/, "Nickel plating"], [/ZINC\s*PLAT/, "Zinc plating"], [/ELECTROPOLISH/, "Electropolish"], [/\bPAINT\b|\bPRIMER?\b/, "Paint"]];
+  var TPI = { 80: 1, 72: 1, 64: 1, 56: 1, 48: 1, 44: 1, 40: 1, 36: 1, 32: 1, 28: 1, 24: 1, 20: 1, 18: 1, 16: 1, 14: 1, 13: 1, 12: 1, 11: 1, 10: 1, 9: 1, 8: 1 };
+
+  function analyzePrint(lines) {
+    var U = lines.map(function (l) { return l.toUpperCase().replace(/[“”]/g, '"'); }), all = U.join("\n");
+    var out = { hasText: all.replace(/\s/g, "").length > 25, material: null, materialText: "", otherMaterial: "", finish: null, otherFinish: [],
+      threads: [], threadCount: 0, tightestIn: null, gdt: false, roughness: null, inspection: false, certs: false, flags: [], notes: [], exportMarked: false, metric: false };
+    if (!out.hasText) return out;
+    var metric = out.metric = /MILLIMET|DIMENSIONS ARE IN MM|DIMENSIONS IN MM|\[MM\]|\(MM\)/.test(all) && !/DIMENSIONS ARE IN INCH|DIMENSIONS IN INCH|INCHES/.test(all);
+
+    // Material: prefer the title-block "MATERIAL" line (and the line under it)
+    var matText = [];
+    U.forEach(function (l, i) { if (/MATERIAL|MATL|MAT'L/.test(l)) { matText.push(l); if (U[i + 1]) matText.push(U[i + 1]); } });
+    var mt = matText.join(" | ");
+    MAT_RULES.some(function (r) { var m = mt.match(r.re); if (m) { out.material = r.key; out.materialText = m[0]; } return !!m; });
+    if (!out.material) U.some(function (l) {
+      return MAT_RULES.some(function (r) { var m = l.match(r.re); if (m && (!r.ctx || MAT_CTX.test(l))) { out.material = r.key; out.materialText = m[0]; } return !!out.material; });
+    });
+    var om = mt.match(OTHER_MAT);
+    if (om && !(out.material && mt.indexOf(out.materialText) < mt.indexOf(om[0]))) { out.otherMaterial = om[0].trim(); if (!out.material || mt.indexOf(om[0]) < mt.indexOf(out.materialText)) { out.material = null; out.materialText = ""; } }
+
+    // Finish
+    if (/ANODIZ|MIL-A-8625|MIL-PRF-8625|HARD\s*COAT/.test(all)) out.finish = /TYPE\s*(?:III|3)\b|HARD\s*(?:COAT|ANOD)/.test(all) ? "anoIII" : "anoII";
+    else if (/BEAD\s*BLAST|GLASS\s*BEAD/.test(all)) out.finish = "bead";
+    OTHER_FIN.forEach(function (f) { if (f[0].test(all)) out.otherFinish.push(f[1]); });
+
+    // Threads
+    function countBefore(line, idx) { var pre = line.slice(Math.max(0, idx - 40), idx), m, last = null, re = /(\d{1,3})\s*X\b/g; while ((m = re.exec(pre))) last = m; return last ? +last[1] : 0; }
+    function countAfter(line, idx) { var m = line.slice(idx, idx + 50).match(/(\d{1,3})\s*(?:PLACES|PLCS|PL)\b/); return m ? +m[1] : 0; }
+    U.forEach(function (l, li) {
+      var m, re, prev = U[li - 1] || "";
+      var prevCount = /^(\d{1,3})\s*X\b/.test(prev) && /Ø|⌀|DIA|DRILL|THRU|TAP DRILL|C'?BORE|CSK/.test(prev) ? +prev.match(/^(\d{1,3})/)[1] : 0;
+      function cnt(i) { return countBefore(l, i) || countAfter(l, i) || prevCount || 1; }
+      re = /(?<![\d.\/])((?:#\s*)?\d{1,2}(?:\/\d{1,2})?)\s*-\s*(\d{1,2})(?!\d)\s*(UNC|UNF|UNEF|UNS|UN)?(?:\s*-\s*([123])\s*B)?/g;
+      while ((m = re.exec(l))) {
+        var after = l.slice(m.index + m[0].length, m.index + m[0].length + 30);
+        if (/^\s*NPT/.test(after) || !TPI[+m[2]]) continue;
+        if (!(m[3] || m[4] || /^\s*(?:TAP|THD|THREAD|THRU|X\s*\.?\d)/.test(after))) continue;
+        out.threads.push({ callout: m[0].replace(/\s+/g, ""), count: cnt(m.index) });
+      }
+      re = /(?<![A-Z0-9])M(\d{1,2}(?:\.\d)?)\s*[X×]\s*(\d(?:\.\d{1,2})?)(?![\d.])/g;
+      while ((m = re.exec(l))) out.threads.push({ callout: "M" + m[1] + "x" + m[2], count: cnt(m.index) });
+      re = /(?<![A-Z0-9])M(\d{1,2})(?=\s*(?:-?\s*6H|TAP|THD|THREAD))/g;
+      while ((m = re.exec(l))) out.threads.push({ callout: "M" + m[1], count: cnt(m.index) });
+      re = /(\d{1,2}\/\d{1,2}|\d)\s*-\s*(\d{1,2}(?:\.\d)?)\s*NPTF?/g;
+      while ((m = re.exec(l))) out.threads.push({ callout: m[0].replace(/\s+/g, ""), count: cnt(m.index) });
+    });
+    out.threadCount = out.threads.reduce(function (s, t) { return s + t.count; }, 0);
+
+    // Tolerances (± and +/-), ignoring angles; the title-block defaults count too
+    var tols = [], m2, re2 = /(?:±|\+\/-|\+-)\s*(\d*\.\d+|\d+)(?!\s*(?:°|DEG|\d))/g;
+    while ((m2 = re2.exec(all))) tols.push(+m2[1]);
+    re2 = /\+\s*(\d*\.\d+)\s*\/?\s*-\s*(\d*\.\d+)/g;
+    while ((m2 = re2.exec(all))) { var band = (+m2[1] + +m2[2]) / 2; if (band) tols.push(band); }
+    tols = tols.filter(function (v) { return v > 0 && v < (metric ? 1 : 0.06); }).map(function (v) { return metric ? v / MM_PER_IN : v; });
+    if (tols.length) out.tightestIn = Math.min.apply(null, tols);
+
+    out.gdt = /TRUE\s*POSITION|FLATNESS|PERPENDICULAR|PARALLELISM|CONCENTRICITY|CYLINDRICITY|CIRCULARITY|PROFILE OF A|RUNOUT|\bDATUM\b|[⌖⏥⊥∥◎⌭⌒⌓↗]/.test(all);
+
+    // Surface finish (Ra)
+    var ras = [], re3 = /(\d+(?:\.\d+)?)[ \t]*(?:µ|U|MICRO)[ \t]*-?[ \t]*IN\b|\bRA[ \t]*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)[ \t]*RA\b|√[ \t]*(\d+(?:\.\d+)?)/g, m3;
+    while ((m3 = re3.exec(all))) { var v = +(m3[1] || m3[2] || m3[3] || m3[4]); if (v > 0) ras.push(v < 8 ? v * 39.37 : v); }
+    if (ras.length) out.roughness = Math.min.apply(null, ras);
+
+    out.inspection = /FIRST\s*ARTICLE|\bFAI\b|AS9102|\bCMM\b|INSPECTION\s*REPORT|\bPPAP\b|100%\s*INSPECT/.test(all);
+    out.certs = /\bCERT|C\s*OF\s*C\b|\bCOC\b|CERTIFICATE OF CONFORM/.test(all);
+    out.exportMarked = /\bITAR\b|EXPORT[- ]CONTROL|22\s*CFR|INTERNATIONAL TRAFFIC IN ARMS|EXPORT ADMINISTRATION REG|\bECCN\b|\bEAR\s*99\b/.test(all);
+    [[/HEAT\s*TREAT|HARDEN|\bHRC\b|\bRC\s*\d{2}\b/, "Heat treat"], [/HELI-?COIL|KEENSERT|THREAD(?:ED)?\s*INSERT/, "Thread inserts"],
+     [/ENGRAV|LASER\s*MARK|PART\s*MARK|MIL-STD-130|IDENTIFY\s*PER/, "Part marking"], [/\bWELD/, "Welding"], [/\bGRIND|\bLAPP?ED?\b|\bHONE/, "Grinding / lapping"]
+    ].forEach(function (f) { if (f[0].test(all)) out.flags.push(f[1]); });
+
+    // Notes block
+    var start = -1;
+    U.some(function (l, i) { if (/^(?:GENERAL\s+)?NOTES?\s*:?(?:\s|$)/.test(l)) { start = i; return true; } return false; });
+    if (start >= 0) {
+      for (var i = start + 1; i < U.length && out.notes.length < 15; i++) {
+        var raw = lines[i].trim();
+        if (/^\d{1,2}\s*[.)]\s*\S/.test(raw)) out.notes.push(raw);
+        else if (out.notes.length && raw.length > 2 && !/UNLESS OTHERWISE|^DRAWN|^CHECKED|^SCALE|^SHEET|^REV\b|^TITLE|^DWG|^SIZE\b/i.test(raw) && out.notes[out.notes.length - 1].length < 300) out.notes[out.notes.length - 1] += " " + raw;
+        else if (out.notes.length) break;
+      }
+    }
+    return out;
+  }
+
   // ---------------- Pricing ----------------
   // One part line. Finishing lot charges are added once per finish type at the order level.
-  function estimatePart(geo, matKey, finKey, qty) {
+  function estimatePart(geo, matKey, finKey, qty, extra) {
     var P = PRICING, mat = P.materials[matKey], fin = P.finishes[finKey];
+    var A = P.adjust, x = extra || {}, adj = [], timeMult = 1, extraSetup = 0, extraMin = 0;
+    if (x.tolIn) { var tb = A.tol.filter(function (t) { return x.tolIn <= t.max; })[0]; if (tb) { timeMult *= tb.mult; extraSetup += tb.setup; adj.push(tb.name + " (±" + fmtIn(x.tolIn) + "\")"); } }
+    if (x.threads) { extraMin += x.threads * A.threadMinutes; adj.push(x.threads + " threaded hole" + (x.threads > 1 ? "s" : "")); }
+    if (x.gdt) { extraSetup += A.gdtSetup; adj.push("GD&T callouts"); }
+    if (x.roughness && x.roughness <= A.fineFinishRa) { timeMult *= A.fineFinishMult; adj.push("Fine surface finish (" + Math.round(x.roughness) + " Ra)"); }
+    if (x.inspection) { extraSetup += A.inspectionSetup; adj.push("Inspection / FAI requirements"); }
+    if (x.minWallIn) { var tw = A.thinWall.filter(function (t) { return x.minWallIn <= t.max; })[0]; if (tw) { timeMult *= tw.mult; adj.push(tw.name + " (≈" + x.minWallIn.toFixed(3) + "\")"); } }
     var dimsIn = geo.size.map(function (d) { return d / MM_PER_IN; });
     var stockIn = geo.size.map(function (d) { return (d + 2 * P.stockAllowanceMm) / MM_PER_IN; });
     var stockVol = stockIn[0] * stockIn[1] * stockIn[2];
@@ -147,19 +373,21 @@
     var removed = Math.max(stockVol - partVol, 0);
     var tier = P.complexity.filter(function (c) { return geo.faces <= c.maxFaces; })[0];
     if (!geo.faces) tier = partVol / stockVol > 0.6 ? P.complexity[0] : P.complexity[1]; // STL: no face data
-    var cycle = Math.max((removed / mat.mrr + areaIn2 * mat.finish) * tier.timeFactor, P.minCycleMinutes) + P.loadMinutes;
+    var cycle = Math.max((removed / mat.mrr + areaIn2 * mat.finish) * tier.timeFactor * timeMult, P.minCycleMinutes) + P.loadMinutes + extraMin;
     var run = cycle / 60 * P.shopRate;
     var brk = P.qtyBreaks.filter(function (b) { return qty >= b.qty; })[0];
     run *= brk ? brk.factor : 1;
     var material = Math.max(stockVol * mat.density * mat.perLb * P.materialMarkup, 5);
     var finishing = fin.lot ? fin.perIn2 * areaIn2 * qty * P.finishMarkup : 0;
-    var subtotal = tier.setup + qty * (run + material) + finishing;
+    var setup = tier.setup + extraSetup;
+    var subtotal = setup + qty * (run + material) + finishing;
     var sorted = dimsIn.slice().sort(function (a, b) { return b - a; });
     var tooBig = sorted.some(function (d, i) { return d > P.maxEnvelopeIn[i]; });
     return {
       dimsIn: dimsIn, partVol: partVol, areaIn2: areaIn2, removed: removed, tier: tier, cycle: cycle,
-      setup: tier.setup, runEach: run, materialEach: material, finishing: finishing,
-      subtotal: subtotal, each: subtotal / qty, tooBig: tooBig, finKey: finKey,
+      setup: setup, runEach: run, materialEach: material, finishing: finishing,
+      subtotal: subtotal, each: subtotal / qty, tooBig: tooBig, finKey: finKey, adj: adj,
+      adjAmount: adj.length ? subtotal - estimatePart(geo, matKey, finKey, qty, null).subtotal : 0,
       leadDays: P.leadDays + (fin.lot ? P.finishLeadDays : 0)
     };
   }
@@ -220,6 +448,9 @@
       '.q-print{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px;font-size:14px;color:var(--muted)}.q-print input{font-size:14px;color:var(--text);max-width:100%}.q-print.off{opacity:.45}' +
       '.q-itar{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:4px solid #e0a43a;border-radius:10px;padding:14px 16px;margin-bottom:16px;cursor:pointer;font-size:15px}.q-itar input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#e0a43a}' +
       '.q-itar-note{background:rgba(224,164,58,.12);border:1px solid rgba(224,164,58,.5);border-radius:10px;padding:12px 16px;margin:-6px 0 16px;font-size:14px}' +
+      '.q-ana{margin-top:12px;padding:12px 14px;border-radius:10px;background:rgba(47,191,113,.07);border:1px solid rgba(47,191,113,.35);font-size:14px}.q-ana h4{margin:0 0 6px;font-size:14px;color:#6fe0a3}' +
+      '.q-ana ul{margin:0;padding-left:18px}.q-ana li{margin:2px 0}.q-ana .warn{color:#f0c060}.q-ana details{margin-top:6px}.q-ana summary{cursor:pointer;color:var(--accent2)}' +
+      '.q-adj{display:block;font-size:13px;color:#f0c060;margin-top:2px}' +
       '.q-err{color:#ff8a8a}.q-hidden{display:none}@media(max-width:700px){.q-opts,.q-opts.stl{grid-template-columns:1fr 1fr}}' +
       '</style>' +
       '<div class="q-card"><label class="q-drop" id="q-drop"><input type="file" id="q-file" accept=".step,.stp,.stl" multiple hidden>' +
@@ -244,7 +475,7 @@
       '<label>Tolerances, threads, notes<textarea name="notes" rows="3"></textarea></label>' +
       '<button class="btn" type="submit">Request Firm Quote</button></form></div></div>';
 
-    var parts = [], nextId = 1, busy = Promise.resolve();
+    var parts = [], nextId = 1, busy = Promise.resolve(), wallQueue = Promise.resolve();
     var drop = $("#q-drop", app), input = $("#q-file", app), status = $("#q-status", app), list = $("#q-parts", app);
 
     function setStatus(t, err) { status.textContent = t; status.className = err ? "q-err" : "q-muted"; }
@@ -255,6 +486,61 @@
       if (on) f.value = "";
       f.disabled = on;
       el.querySelector(".q-print").classList.toggle("off", on);
+    }
+
+    function showAna(p, html) { var a = p.el.querySelector(".q-ana"); a.innerHTML = html || ""; a.classList.toggle("q-hidden", !html); }
+
+    function readPrint(p, file) {
+      p.print = null; p.printToken = (p.printToken || 0) + 1;
+      var token = p.printToken;
+      if (!file) { showAna(p, ""); recompute(); return; }
+      if (!/\.pdf$/i.test(file.name)) { showAna(p, '<h4>📄 Print attached</h4>Image prints aren\'t read automatically yet. Attach a PDF to have it read instantly. We\'ll review this one by hand.'); recompute(); return; }
+      showAna(p, '<h4>📄 Reading your print…</h4>');
+      readPrintText(file).then(analyzePrint).then(function (a) {
+        if (token !== p.printToken) return;
+        p.print = a;
+        if (a.exportMarked) {
+          var cb = $("#q-itar", app);
+          if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
+          alert("This print has export-control markings (ITAR/EAR). Export-controlled mode is now on and the print was removed from your request. Don't send controlled drawings through this form. We'll arrange a secure transfer.");
+        }
+        var el = p.el, matSel = el.querySelector(".q-mat"), finSel = el.querySelector(".q-fin");
+        if (a.material) matSel.value = a.material;
+        if (a.finish && !(PRICING.finishes[a.finish].aluminumOnly && !PRICING.materials[matSel.value].aluminum)) finSel.value = a.finish;
+        recompute();
+      }).catch(function () {
+        if (token !== p.printToken) return;
+        showAna(p, '<h4>📄 Print attached</h4>We couldn\'t read this PDF automatically. We\'ll review it by hand.');
+      });
+    }
+
+    function anaHtml(p) {
+      var a = p.print;
+      if (!a) return "";
+      if (!a.hasText) return '<h4>📄 Print attached</h4>This print looks like a scanned image, so it can\'t be read automatically. We\'ll review it by hand.';
+      var li = [];
+      if (a.material) li.push("<li>Material: <strong>" + esc(a.materialText) + "</strong> → set to " + esc(PRICING.materials[a.material].name) + "</li>");
+      else if (a.otherMaterial) li.push('<li class="warn">Material: <strong>' + esc(a.otherMaterial) + "</strong> isn't in our online pricing yet. Price shown uses the material selected; we'll confirm.</li>");
+      else li.push('<li class="warn">No material callout found. Please choose it above.</li>');
+      if (a.finish) li.push("<li>Finish: <strong>" + esc(PRICING.finishes[a.finish].name) + "</strong> → selected</li>");
+      if (a.otherFinish.length) li.push('<li class="warn">Also calls for: ' + esc(a.otherFinish.join(", ")) + " (priced on review)</li>");
+      if (a.threadCount) {
+        var grp = {}; a.threads.forEach(function (t) { grp[t.callout] = (grp[t.callout] || 0) + t.count; });
+        li.push("<li>Threads: <strong>" + a.threadCount + " threaded hole" + (a.threadCount > 1 ? "s" : "") + "</strong> (" + Object.keys(grp).map(function (k) { return grp[k] + "× " + esc(k); }).join(", ") + ")</li>");
+      } else li.push("<li>Threads: none found</li>");
+      if (a.tightestIn) {
+        var tb = PRICING.adjust.tol.filter(function (t) { return a.tightestIn <= t.max; })[0];
+        li.push("<li>Tightest tolerance: <strong>±" + fmtIn(a.tightestIn) + '"</strong>' + (a.metric ? " (converted from mm)" : "") + (tb ? " · " + tb.name.toLowerCase() : " · standard") + "</li>");
+      }
+      if (a.gdt) li.push("<li>GD&amp;T callouts found</li>");
+      if (a.roughness) li.push("<li>Surface finish: <strong>" + Math.round(a.roughness) + " Ra</strong>" + (a.roughness <= PRICING.adjust.fineFinishRa ? " · fine" : "") + "</li>");
+      if (a.inspection) li.push("<li>Inspection requirements found (FAI / CMM / report)</li>");
+      if (a.certs) li.push("<li>Certifications requested</li>");
+      if (a.flags.length) li.push('<li class="warn">Also noted: ' + esc(a.flags.join(", ")) + " (priced on review)</li>");
+      if (a.exportMarked) li.push('<li class="warn"><strong>Export-control marking found.</strong> The print was removed; we\'ll arrange a secure transfer.</li>');
+      return '<h4>📄 Here\'s what we read from your print</h4><ul>' + li.join("") + "</ul>" +
+        (a.notes.length ? "<details><summary>Notes on the print (" + a.notes.length + ")</summary><ol>" + a.notes.map(function (n) { return "<li>" + esc(n.replace(/^\d{1,2}\s*[.)]\s*/, "")) + "</li>"; }).join("") + "</ol></details>" : "") +
+        '<p class="q-muted" style="margin:6px 0 0">Read automatically. Please check it. You can change material and finish above.</p>';
     }
 
     function addPart(p) {
@@ -270,13 +556,17 @@
         '<label>Quantity<input class="q-qty" type="number" min="1" value="' + p.count + '"></label>' +
         (p.units === "stl" ? '<label>File units<select class="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' : "") +
         '</div><label class="q-print"><span>📄 Print / drawing (PDF, optional):</span><input type="file" class="q-printfile" form="q-form" name="print_part_' + p.id + '" accept=".pdf,.png,.jpg,.jpeg"></label>' +
-        '<div class="q-line"><span class="q-muted q-each"></span><strong class="q-sub"></strong></div>';
+        '<div class="q-ana q-hidden"></div>' +
+        '<div class="q-line"><span class="q-muted"><span class="q-each"></span><span class="q-adj"></span></span><strong class="q-sub"></strong></div>';
       p.el = el;
       applyItar(el);
       el.querySelector(".q-printfile").addEventListener("change", function () {
         var f = this.files[0];
-        if (f && f.size > MAX_PRINT_MB * 1048576) { alert(f.name + " is over " + MAX_PRINT_MB + " MB. Please email it instead."); this.value = ""; }
-        recompute();
+        if (f && f.size > MAX_PRINT_MB * 1048576) { alert(f.name + " is over " + MAX_PRINT_MB + " MB. Please email it instead."); this.value = ""; f = null; }
+        readPrint(p, f);
+      });
+      wallQueue = wallQueue.then(function () {
+        return new Promise(function (res) { minWallThickness(p.meshes, function (v) { p.minWallMm = v; p.wallDone = true; recompute(); res(); }); });
       });
       el.querySelector(".q-x").addEventListener("click", function () {
         parts = parts.filter(function (x) { return x !== p; }); el.remove(); recompute();
@@ -320,9 +610,16 @@
         Array.prototype.forEach.call(finSel.options, function (o) { o.disabled = !!(PRICING.finishes[o.value].aluminumOnly && !mat.aluminum); });
         if (finSel.selectedOptions[0].disabled) finSel.value = "none";
         var qty = Math.max(1, Math.floor(+el.querySelector(".q-qty").value || 1));
-        var r = estimatePart(geo, matKey, finSel.value, qty);
-        r.p = p; r.geo = geo; r.qty = qty; r.mat = mat;
-        el.querySelector(".q-dims").textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  " + r.tier.name + " part";
+        var a = p.print && p.print.hasText ? p.print : null;
+        var wallIn = p.minWallMm ? p.minWallMm * scale / MM_PER_IN : null;
+        var r = estimatePart(geo, matKey, finSel.value, qty, {
+          tolIn: a && a.tightestIn, threads: a && a.threadCount, gdt: a && a.gdt, roughness: a && a.roughness, inspection: a && a.inspection, minWallIn: wallIn
+        });
+        r.p = p; r.geo = geo; r.qty = qty; r.mat = mat; r.wallIn = wallIn;
+        el.querySelector(".q-dims").textContent = r.dimsIn.map(f2).join(" × ") + " in  ·  " + f2(r.partVol) + " in³  ·  " + r.tier.name + " part" +
+          (p.wallDone ? (wallIn ? "  ·  thinnest wall ≈ " + wallIn.toFixed(3) + " in" : "") : "  ·  checking wall thickness…");
+        var ah = anaHtml(p); if (ah) showAna(p, ah);
+        el.querySelector(".q-adj").textContent = r.adj.length && !r.tooBig ? "Includes +" + money(r.adjAmount) + " for: " + r.adj.join(", ") : "";
         if (r.tooBig) {
           el.querySelector(".q-each").textContent = "Larger than we quote online. We'll price this one by hand.";
           el.querySelector(".q-sub").textContent = "Call us";
@@ -343,7 +640,7 @@
       if (o.unpriced) rows += "<tr><td>" + o.unpriced + " oversized part" + (o.unpriced > 1 ? "s" : "") + "</td><td>quoted by hand</td></tr>";
       $("#q-break", app).innerHTML = rows;
       $("#q-note", app).textContent = (o.minAdj > 0.005 ? "Our minimum order is " + money(PRICING.minimumOrder) + ". " : "") +
-        "Estimate assumes standard tolerances (±0.005\") and no special threads or inspection. Final price confirmed after review.";
+        "Parts without a print are priced at standard tolerances (±0.005\"). Prices for parts with prints include what we read from them. Final price confirmed after review.";
       $("#q-details", app).value = lines.map(function (r, i) {
         return [
           "PART " + (i + 1) + ": " + r.p.name,
@@ -351,8 +648,15 @@
           "  Complexity: " + r.tier.name + " | Est. cycle: " + Math.round(r.cycle) + " min",
           "  Material: " + r.mat.name + " | Finish: " + PRICING.finishes[r.finKey].name + " | Qty: " + r.qty,
           "  Estimate: " + (r.tooBig ? "over online size limit" : money(r.subtotal) + " (" + money(r.each) + " each)"),
-          "  Print: " + (function () { var f = r.p.el.querySelector(".q-printfile").files[0]; return f ? "attached (" + f.name + ")" : (itarOn() ? "export-controlled, arrange secure transfer" : "none attached"); })()
-        ].join("\n");
+          "  Print: " + (function () { var f = r.p.el.querySelector(".q-printfile").files[0]; return f ? "attached (" + f.name + ")" : (itarOn() ? "export-controlled, arrange secure transfer" : "none attached"); })(),
+          "  Thinnest wall (from model): " + (r.wallIn ? r.wallIn.toFixed(3) + " in" : "n/a"),
+          "  Price adjustments: " + (r.adj.length ? r.adj.join("; ") + " (+" + money(r.adjAmount) + ")" : "none")
+        ].concat(itarOn() || !r.p.print || !r.p.print.hasText ? [] : (function (a) {
+          return ["  Read from print: material " + (a.materialText || a.otherMaterial || "not found") + " | finish " + (a.finish ? PRICING.finishes[a.finish].name : "none found") + (a.otherFinish.length ? " + " + a.otherFinish.join(", ") : "") +
+            " | threads " + a.threads.map(function (t) { return t.count + "x " + t.callout; }).join(", ") + " | tightest tol " + (a.tightestIn ? "±" + fmtIn(a.tightestIn) : "n/a") +
+            (a.gdt ? " | GD&T" : "") + (a.roughness ? " | " + Math.round(a.roughness) + " Ra" : "") + (a.inspection ? " | inspection reqs" : "") + (a.flags.length ? " | " + a.flags.join(", ") : "")]
+            .concat(a.notes.map(function (n) { return "    NOTE " + n; }));
+        })(r.p.print)).join("\n");
       }).join("\n") + (itarOn() ? "\n*** EXPORT-CONTROLLED (ITAR/EAR): customer says this order includes controlled data. No drawings were uploaded. ***" : "") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
         (o.lotTotal ? " (incl. finishing batch charges " + money(o.lotTotal) + ")" : "") + (o.minAdj > 0.005 ? " (incl. minimum order adjustment)" : "");
     }
@@ -375,7 +679,7 @@
   }
 
   // exposed for testing
-  window.RDMQuote = { PRICING: PRICING, measureMeshes: measureMeshes, estimate: estimate, estimatePart: estimatePart, estimateOrder: estimateOrder, splitParts: splitParts, parseSTL: parseSTL };
+  window.RDMQuote = { PRICING: PRICING, measureMeshes: measureMeshes, estimate: estimate, estimatePart: estimatePart, estimateOrder: estimateOrder, splitParts: splitParts, parseSTL: parseSTL, analyzePrint: analyzePrint, minWallThickness: minWallThickness };
   var app = document.getElementById("quote-app");
   if (app) mount(app);
 })();
