@@ -13,6 +13,8 @@ SITE = "https://www.rdm-cnc.com"
 BRAND = "R&D Machine LLC"
 EMAIL = "jesse@rdm-cnc.com"   # shown on the site and where form messages are sent
 PHONE = ""                          # leave empty to hide the phone number
+# Version tags: change whenever the file changes, so browsers always load the newest copy
+SV = hashlib.md5((ROOT / "style.css").read_bytes()).hexdigest()[:8]
 
 NAV = [
     ("Home", "/", []),
@@ -62,7 +64,7 @@ def page(path, title, desc, body, current=None):
 <meta property="og:url" content="{canonical}">
 <meta property="og:image" content="{SITE}/images/og-share.jpg">
 <link rel="icon" href="/images/logo.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v={SV}">
 </head>
 <body>
 <header class="site-header">
