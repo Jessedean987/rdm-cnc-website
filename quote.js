@@ -482,6 +482,7 @@
       '<button class="btn" type="submit">Request Firm Quote</button></form></div></div>';
 
     var parts = [], nextId = 1, busy = Promise.resolve(), wallQueue = Promise.resolve();
+    var itarAuto = false, itarOverride = false;   // auto-turned-on by a marked print / customer chose to turn it off anyway
     var drop = $("#q-drop", app), input = $("#q-file", app), status = $("#q-status", app), list = $("#q-parts", app);
 
     function setStatus(t, err) { status.textContent = t; status.className = err ? "q-err" : "q-muted"; }
@@ -505,8 +506,9 @@
       readPrintText(file).then(analyzePrint).then(function (a) {
         if (token !== p.printToken) return;
         p.print = a;
-        if (a.exportMarked) {
+        if (a.exportMarked && !itarOverride) {
           var cb = $("#q-itar", app);
+          itarAuto = true;
           if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
           alert("This print has export-control markings (ITAR/EAR). Export-controlled mode is now on and the print was removed from your request. Don't send controlled drawings through this form. We'll arrange a secure transfer.");
         }
@@ -543,7 +545,9 @@
       if (a.inspection) li.push("<li>Inspection requirements found (FAI / CMM / report)</li>");
       if (a.certs) li.push("<li>Certifications requested</li>");
       if (a.flags.length) li.push('<li class="warn">Also noted: ' + esc(a.flags.join(", ")) + " (priced on review)</li>");
-      if (a.exportMarked) li.push('<li class="warn"><strong>Export-control marking found.</strong> The print was removed; we\'ll arrange a secure transfer.</li>');
+      if (a.exportMarked) li.push(itarOverride && !itarOn()
+        ? '<li class="warn"><strong>Export-control marking found.</strong> You confirmed this part is not export-controlled.</li>'
+        : '<li class="warn"><strong>Export-control marking found.</strong> The print was removed; we\'ll arrange a secure transfer. If this part is not export-controlled, you can uncheck the box above.</li>');
       return '<h4>📄 Here\'s what we read from your print</h4><ul>' + li.join("") + "</ul>" +
         (a.notes.length ? "<details><summary>Notes on the print (" + a.notes.length + ")</summary><ol>" + a.notes.map(function (n) { return "<li>" + esc(n.replace(/^\d{1,2}\s*[.)]\s*/, "")) + "</li>"; }).join("") + "</ol></details>" : "") +
         '<p class="q-muted" style="margin:6px 0 0">Read automatically. Please check it. You can change material and finish above.</p>';
@@ -663,12 +667,16 @@
             (a.gdt ? " | GD&T" : "") + (a.roughness ? " | " + Math.round(a.roughness) + " Ra" : "") + (a.inspection ? " | inspection reqs" : "") + (a.flags.length ? " | " + a.flags.join(", ") : "")]
             .concat(a.notes.map(function (n) { return "    NOTE " + n; }));
         })(r.p.print)).join("\n");
-      }).join("\n") + (itarOn() ? "\n*** EXPORT-CONTROLLED (ITAR/EAR): customer says this order includes controlled data. No drawings were uploaded. ***" : "") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
+      }).join("\n") + (itarOverride && !itarOn() ? "\n*** NOTE: export-control markings were found on a print, and the customer turned OFF export-controlled mode, confirming the part is not controlled. Verify before reviewing. ***" : "") + (itarOn() ? "\n*** EXPORT-CONTROLLED (ITAR/EAR): customer says this order includes controlled data. No drawings were uploaded. ***" : "") + "\nORDER TOTAL: " + (o.total ? money(o.total) : "n/a") + (o.unpriced ? " + " + o.unpriced + " part(s) to quote by hand" : "") +
         (o.lotTotal ? " (incl. finishing batch charges " + money(o.lotTotal) + ")" : "") + (o.minAdj > 0.005 ? " (incl. minimum order adjustment)" : "");
     }
 
     input.addEventListener("change", function () { handleFiles(input.files); input.value = ""; });
     $("#q-itar", app).addEventListener("change", function () {
+      if (!itarOn() && itarAuto && !itarOverride) {
+        if (!confirm("Your print has export-control (ITAR/EAR) markings.\n\nOnly turn this off if you're sure this part and its drawings are NOT export-controlled. Controlled technical data must not be sent through this form.\n\nTurn off export-controlled mode?")) { this.checked = true; return; }
+        itarOverride = true;
+      }
       parts.forEach(function (p) { applyItar(p.el); });
       $("#q-itar-note", app).classList.toggle("q-hidden", !itarOn());
       $("#q-subject", app).value = (itarOn() ? "ITAR/EXPORT-CONTROLLED " : "") + "Instant quote request – rdm-cnc.com";
