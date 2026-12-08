@@ -261,6 +261,71 @@
     });
   }
 
+  // ---- Scanned prints: read the picture with text recognition (OCR), still on the customer's computer ----
+  var TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+  var tessPromise = null;
+  function loadTesseract() {
+    if (tessPromise) return tessPromise;
+    tessPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = TESS_URL;
+      s.onload = function () { resolve(window.Tesseract); };
+      s.onerror = function () { tessPromise = null; reject(new Error("Couldn't load the text reader.")); };
+      document.head.appendChild(s);
+    });
+    return tessPromise;
+  }
+
+  // Common OCR slips on drawings
+  function ocrFix(s) {
+    return s.replace(/\+\s*[£€t]\s*(?=[.\d])/g, "±").replace(/\+\s*\/\s*-\s*/g, "±")
+      .replace(/\bTYPE\s+[Il1|]{3}\b/gi, "TYPE III").replace(/\bTYPE\s+[Il1|]{2}\b/gi, "TYPE II")
+      .replace(/(\d)\s*[Xx×]\s*(?=[Ø⌀@]|\.\d|\d)/g, "$1X ");
+  }
+
+  // Turn OCR results into lines (split where words are far apart, like separate callouts) with positions
+  function ocrToLines(res, pg, lines) {
+    (res.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (para) { para.lines.forEach(function (ln) {
+      var words = (ln.words || []).filter(function (w) { return w.text && w.text.trim(); }).sort(function (a, c) { return a.bbox.x0 - c.bbox.x0; });
+      var h = Math.max(4, ln.bbox.y1 - ln.bbox.y0), seg = [], x0 = null, end = null;
+      function flush() { if (seg.length) { lines.push(ocrFix(seg.join(" "))); lines.pos.push({ pg: pg, x: x0, y: -ln.bbox.y0, h: h }); } seg = []; x0 = null; }
+      words.forEach(function (w) {
+        if (end !== null && w.bbox.x0 - end > h * 3) flush();
+        if (x0 === null) x0 = w.bbox.x0;
+        seg.push(w.text.trim()); end = w.bbox.x1;
+      });
+      if (!words.length && ln.text.trim()) { seg.push(ln.text.trim()); x0 = ln.bbox.x0; }
+      flush();
+    }); }); });
+  }
+
+  // OCR a scanned PDF (first 2 pages, rendered sharp) or an image print
+  function ocrPrint(file, onProgress) {
+    var isPdf = /\.pdf$/i.test(file.name);
+    var images = isPdf
+      ? Promise.all([loadPdfjs(), file.arrayBuffer()]).then(function (a) { return a[0].getDocument({ data: new Uint8Array(a[1]) }).promise; }).then(function (pdf) {
+          var jobs = [];
+          for (var i = 1; i <= Math.min(pdf.numPages, 2); i++) jobs.push(pdf.getPage(i).then(function (page) {
+            var v1 = page.getViewport({ scale: 1 }), sc = Math.min(300 / 72, 5000 / Math.max(v1.width, v1.height));
+            var vp = page.getViewport({ scale: sc }), c = document.createElement("canvas");
+            c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+            return page.render({ canvasContext: g, viewport: vp }).promise.then(function () { return c; });
+          }));
+          return Promise.all(jobs);
+        })
+      : Promise.resolve([file]);
+    return Promise.all([loadTesseract(), images]).then(function (a) {
+      var n = a[1].length;
+      return a[0].createWorker("eng", 1, { logger: function (m) { if (m.status === "recognizing text" && onProgress) onProgress(m.progress); } }).then(function (worker) {
+        var lines = []; lines.pos = [];
+        return a[1].reduce(function (chain, img, pg) {
+          return chain.then(function () { return worker.recognize(img, {}, { blocks: true, text: true }).then(function (res) { ocrToLines(res, pg, lines); }); });
+        }, Promise.resolve()).then(function () { worker.terminate(); lines.ocr = true; lines.pages = n; return lines; }, function (e) { worker.terminate(); throw e; });
+      });
+    });
+  }
+
   var MAT_RULES = [
     { key: "ti64",   re: /\bTI[- ]?6AL[- ]?4V\b|\b6AL[- ]?4V\b/ },
     { key: "al7075", re: /\b7075(?:-T\d+)?\b/ },
@@ -503,9 +568,19 @@
       p.print = null; p.printToken = (p.printToken || 0) + 1;
       var token = p.printToken;
       if (!file) { showAna(p, ""); recompute(); return; }
-      if (!/\.pdf$/i.test(file.name)) { showAna(p, '<h4>📄 Print attached</h4>Image prints aren\'t read automatically yet. Attach a PDF to have it read instantly. We\'ll review this one by hand.'); recompute(); return; }
       showAna(p, '<h4>📄 Reading your print…</h4>');
-      readPrintText(file).then(analyzePrint).then(function (a) {
+      function progress(f) { if (token === p.printToken) showAna(p, '<h4>📄 Your print is a scan, so we\'re reading the image… ' + Math.round(f * 100) + '%</h4>This takes 10–30 seconds and still happens on your computer.'); }
+      var isPdf = /\.pdf$/i.test(file.name);
+      (isPdf ? readPrintText(file) : Promise.resolve(null)).then(function (lines) {
+        if (lines && lines.join("").replace(/\s/g, "").length > 25) return lines;
+        if (token !== p.printToken) return null;
+        progress(0);
+        return ocrPrint(file, progress);
+      }).then(function (lines) {
+        if (!lines || token !== p.printToken) return null;
+        var res = analyzePrint(lines); res.ocr = !!lines.ocr; return res;
+      }).then(function (a) {
+        if (!a) return;
         if (token !== p.printToken) return;
         p.print = a;
         if (a.exportMarked && !itarOverride) {
@@ -527,7 +602,7 @@
     function anaHtml(p) {
       var a = p.print;
       if (!a) return "";
-      if (!a.hasText) return '<h4>📄 Print attached</h4>This print looks like a scanned image, so it can\'t be read automatically. We\'ll review it by hand.';
+      if (!a.hasText) return '<h4>📄 Print attached</h4>We couldn\'t make out the text on this print (it may be blurry or very small). We\'ll review it by hand.';
       var li = [];
       if (a.material) li.push("<li>Material: <strong>" + esc(a.materialText) + "</strong> → set to " + esc(PRICING.materials[a.material].name) + "</li>");
       else if (a.otherMaterial) li.push('<li class="warn">Material: <strong>' + esc(a.otherMaterial) + "</strong> isn't in our online pricing yet. Price shown uses the material selected; we'll confirm.</li>");
@@ -550,7 +625,7 @@
       if (a.exportMarked) li.push(itarOverride && !itarOn()
         ? '<li class="warn"><strong>Export-control marking found.</strong> You confirmed this part is not export-controlled.</li>'
         : '<li class="warn"><strong>Export-control marking found.</strong> The print was removed; we\'ll arrange a secure transfer. If this part is not export-controlled, you can uncheck the box above.</li>');
-      return '<h4>📄 Here\'s what we read from your print</h4><ul>' + li.join("") + "</ul>" +
+      return '<h4>📄 Here\'s what we read from your print' + (a.ocr ? ' (scanned print, please double-check)' : '') + '</h4><ul>' + li.join("") + "</ul>" +
         (a.notes.length ? "<details><summary>Notes on the print (" + a.notes.length + ")</summary><ol>" + a.notes.map(function (n) { return "<li>" + esc(n.replace(/^\d{1,2}\s*[.)]\s*/, "")) + "</li>"; }).join("") + "</ol></details>" : "") +
         '<p class="q-muted" style="margin:6px 0 0">Read automatically. Please check it. You can change material and finish above.</p>';
     }
@@ -567,7 +642,7 @@
         '<label>Finish<select class="q-fin">' + finOpts + '</select></label>' +
         '<label>Quantity<input class="q-qty" type="number" min="1" value="' + p.count + '"></label>' +
         (p.units === "stl" ? '<label>File units<select class="q-units"><option value="mm">Millimeters</option><option value="in">Inches</option></select></label>' : "") +
-        '</div><label class="q-print"><span>📄 Print / drawing (PDF, optional):</span><input type="file" class="q-printfile" form="q-form" name="print_part_' + p.id + '" accept=".pdf,.png,.jpg,.jpeg"></label>' +
+        '</div><label class="q-print"><span>📄 Print / drawing (PDF, optional):</span><input type="file" class="q-printfile" form="q-form" name="print_part_' + p.id + '" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff"></label>' +
         '<div class="q-ana q-hidden"></div>' +
         '<div class="q-line"><span class="q-muted"><span class="q-each"></span><span class="q-adj"></span></span><strong class="q-sub"></strong></div>';
       p.el = el;
