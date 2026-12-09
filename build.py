@@ -22,7 +22,7 @@ NAV = [
     ("Services", "/services", [("CNC Machinery", "/cnc-machinery"), ("5-Axis Machining", "/5-axis-machining"),
                                ("Industries Served", "/industries-served"), ("UMC-400", "/umc-400"),
                                ("Surface Finishing", "/surface-finishing")]),
-    ("Technology", "/technology", [("Materials We Machine", "/materials-we-machine"),
+    ("Equipment", "/technology", [("Materials We Machine", "/materials-we-machine"),
                                    ("Engineering Services", "/engineering-services")]),
     ("Gallery", "/gallery", []),
     ("FAQs", "/faqs", []),
@@ -85,7 +85,7 @@ def page(path, title, desc, body, current=None):
       <p>{contact_bits}</p>
     </div>
     <div>
-      <h3>{e(BRAND)} — Engineering Precision, Crafting Excellence</h3>
+      <h3>{e(BRAND)} — 5-Axis CNC &amp; 3D Printing, Murrieta, CA</h3>
       <p class="btns"><a class="btn" href="/instant-quote">Get an Instant Quote</a> <a class="btn ghost" href="/request-quote">Request a Quote</a></p>
     </div>
   </div>
@@ -121,17 +121,17 @@ def split(text_html, img, alt, reverse=False):
 
 
 QV = hashlib.md5((pathlib.Path(__file__).parent / "quote.js").read_bytes()).hexdigest()[:8]   # changes whenever quote.js changes, so browsers load the new version
-PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining Quote | Upload a STEP File – R&D Machine LLC", "Get an instant CNC machining estimate from R&D Machine LLC. Drop in a STEP file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC Machining Quote", "Drop in a STEP file and see an estimate in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
+PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining & 3D Printing Quote | Upload a STEP or STL File – R&D Machine LLC", "Get an instant price on CNC machined or 3D printed parts from R&D Machine LLC. Drop in a STEP or STL file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC & 3D Printing Quote", "Drop in a STEP or STL file and see a price in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
 
 # ---------------- Home ----------------
 cards = [
-    ("Custom CNC Machining", "Precision manufacturing of custom metal parts tailored to client specifications."),
-    ("Laser Engraving", "High-quality laser engraving for detailed and accurate markings on metal parts."),
-    ("Rapid Prototyping", "Quick turnaround on prototype development to assist in product design and testing."),
-    ("Production Machining", "Scalable production solutions for small and large volume orders, ensuring consistency and quality."),
-    ("Engineering Services", "Comprehensive support for product design, including CAD/CAM programming and engineering consultation."),
-    ("R&D Support", "Assistance with research and development projects to innovate and improve product designs."),
-    ("Quality Assurance", "Rigorous quality control processes to ensure all parts meet the highest standards and specifications."),
+    ("5-Axis CNC Milling", "Full 5-axis and 3+2 work on a Haas UMC-400 and a Brother U500Xd2. More sides in one setup means less re-fixturing and less stack-up."),
+    ("Prototypes", "One-offs and short runs cut straight from your model, so you can get parts on the bench and test fit and function fast."),
+    ("Production Runs", "Repeat jobs on proven programs and fixtures, so part 100 matches part 1."),
+    ("Part Marking", "Part numbers, serials and logos marked with our 60W fiber laser."),
+    ("3D Printing", "Resin on a Formlabs Form 4L and FDM on a Bambu Lab H2D, for prototypes, fixtures and parts that don't need to be metal."),
+    ("Programming & DFM", "We program in Mastercam. Send the model and we'll tell you what's driving cost before we cut a chip."),
+    ("Inspection", "Parts get checked against your print before they ship. If it's out, it doesn't go out."),
 ]
 home = ('<section class="quote-hero"><div class="wrap">'
         '<p class="promise"><span class="ck">✓</span><span>Parts made in-house by professionals. <strong>No brokers.</strong></span></p>'
@@ -140,16 +140,22 @@ home = ('<section class="quote-hero"><div class="wrap">'
         f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'
         '</div></section>')
 home += section(
-    '<p class="eyebrow">Services &amp; Features</p><h2>Custom Metal Fabrication - Fast Turnaround</h2>'
+    '<p class="eyebrow">Recent Work</p><h2>Machined Parts, Prototype to Production</h2>'
     '<div class="photo-row">'
-    '<figure><img src="/images/housing-2024b.jpg" alt="5-axis machined aluminum housing" loading="lazy"><figcaption>CNC Machining</figcaption></figure>'
-    '<figure><img src="/images/parts-batch-2022b.jpg" alt="Batch of machined aluminum parts" loading="lazy"><figcaption>Precision Creation</figcaption></figure>'
-    '<figure><img src="/images/linear-stages-2018.jpg" alt="Machined linear stage assemblies" loading="lazy"><figcaption>Parts Manufacture</figcaption></figure>'
+    '<figure><img src="/images/housing-2024b.jpg" alt="5-axis machined aluminum housing" loading="lazy"><figcaption>5-Axis Housing</figcaption></figure>'
+    '<figure><img src="/images/parts-batch-2022b.jpg" alt="Batch of machined aluminum parts" loading="lazy"><figcaption>Production Run</figcaption></figure>'
+    '<figure><img src="/images/linear-stages-2018.jpg" alt="Machined linear stage assemblies" loading="lazy"><figcaption>Linear Stage Parts</figcaption></figure>'
     '</div>')
 home += section(
-    f"<h2>Why Choose {e(BRAND)}</h2><div class=\"cards\">"
+    "<h2>What We Do</h2><div class=\"cards\">"
     + "".join(f"<div class=\"card\"><h3>{e(t)}</h3><p>{e(d)}</p></div>" for t, d in cards)
-    + "</div><p><a class=\"btn\" href=\"/request-quote\">Request a Quote Now</a></p>", "alt")
+    + "</div><p><a class=\"btn\" href=\"/request-quote\">Request a Quote</a></p>", "alt")
+home += section(
+    "<h2>In Our Shop</h2>"
+    + P("Every part is made on our own machines, right here in Murrieta. Nothing gets farmed out to another shop.")
+    + UL("Haas UMC-400 5-axis machining center", "Brother U500Xd2-5AX 5-axis machining center",
+         "Formlabs Form 4L resin printer", "Bambu Lab H2D FDM printer", "60W fiber laser for part marking")
+    + '<p><a class="btn ghost" href="/technology">See Our Equipment</a></p>')
 testimonials = [
     ("I have been consistently impressed with the quality of work produced by R&D Machine, LLC. Their custom metal projects are a testament to the precision and expertise of their team. The use of CNC Machines allows them to create intricate and flawless pieces that have exceeded our expectations every time. I would highly recommend R&D Machine LLC Machining to any company in need of top-notch, custom metalwork.", "Brian B."),
     ("Their prices are much lower than the competitors, and I found that the owner was very reasonable and down to earth. Haven't used anyone else since I stumbled upon R&D Machine LLC. Keep up the amazing work", "Paulie T. - Dallas, TX"),
@@ -157,118 +163,116 @@ testimonials = [
 ]
 home += section(
     split("<h2>What Customers Say</h2>" + "".join(f"<blockquote>{e(q)}<cite>— {e(w)}</cite></blockquote>" for q, w in testimonials),
-          "lever-2020.jpg", "Machined aluminum lever with engraved logo"))
+          "lever-2020.jpg", "Machined aluminum lever with engraved logo"), "alt")
 home += section(
-    "<h2>Material Sourcing and Assembly Services</h2>"
-    + P("Assembly of machined parts to deliver ready-to-use components or products. Access to a wide range of metals and materials, ensuring the best match for your project requirements.")
-    + '<p><a class="btn" href="/request-quote">Request a Quote</a></p>', "alt")
+    "<h2>Material and Assembly</h2>"
+    + P("We buy the stock, machine the parts, and can assemble them before they ship, so you get finished components instead of a box of loose parts. Not sure what material to use? Tell us what the part has to do and we'll help you pick.")
+    + '<p><a class="btn" href="/request-quote">Request a Quote</a></p>')
 PAGES["/"] = ("index.html",
-              "R&D Machine LLC | Custom CNC Machining & Precision Metal Parts in Southern California",
-              "R&D Machine LLC is your trusted CNC machining partner in Southern California, specializing in custom metal parts, laser engraving, rapid prototyping, and precision manufacturing. Fast quotes, quick turnaround, and expert engineering support for businesses of all sizes.",
+              "R&D Machine LLC | 5-Axis CNC Machining & 3D Printing in Murrieta, CA",
+              "In-house 5-axis CNC machining and 3D printing in Murrieta, Southern California. Instant quotes on STEP and STL files. ITAR registered. No brokers.",
               home)
 
 # ---------------- About ----------------
-about = hero("Why Choose R&D Machine LLC?", cta=False, img="shop-2024-02-18.jpg")
+about = hero("About the Shop", cta=False, img="shop-2024-02-18.jpg")
 about += section(split(P(
-    "I founded R&D Machine LLC with one goal in mind: to create a shop that combines cutting-edge equipment with unmatched customer service.",
-    "Today, we run some of the most advanced tools available — including our UMC-400S 5-axis CNC machine, which gives us the ability to machine tight-tolerance parts quickly and efficiently. But great machines are only half the story.",
-    "We also bring real-world experience in product development, R&D support, and prototyping. I work directly with clients — from engineers to entrepreneurs — to help bring their designs to life.",
-    "Recently, we helped a startup prototype a modular aerospace component. They were tight on budget and time, but we delivered working parts in under a week. That’s the kind of result we aim for every day.",
-    "If you’re looking for a CNC partner that prioritizes quality, speed, and communication, I’d love to talk.")
+    "I started R&D Machine LLC to run the kind of shop I'd want to send work to: good machines, straight answers, and parts that match the print.",
+    "We run two 5-axis mills, a Haas UMC-400 and a Brother U500Xd2, plus a Formlabs Form 4L and a Bambu Lab H2D for printed parts. Most of our work is prototypes and low-volume production for engineers who need parts right and need them soon.",
+    "You deal with me directly, from quote to shipping. If something on your print is going to cost you, I'll tell you before we cut it, not after.",
+    "One recent job: a startup needed a modular aerospace part prototyped on a tight budget and a tighter schedule. We had working parts to them in under a week.",
+    "Got a job you need made? Send it over.")
     + '<p><a class="btn" href="/contact">Contact Us</a></p>', "housing-2024a.jpg", "5-axis machined aluminum part"))
 PAGES["/about-us"] = ("about-us.html",
-                      "Why Choose R&D Machine LLC? | Precision Machining Experts in Southern California",
-                      "Learn why R&D Machine LLC is trusted for custom metal parts, laser engraving, and 5-axis machining using advanced equipment like the UMC-400S.",
+                      "About R&D Machine LLC | Owner-Run 5-Axis CNC Shop in Murrieta, CA",
+                      "R&D Machine LLC is an owner-run 5-axis CNC machining and 3D printing shop in Murrieta, CA, running a Haas UMC-400 and Brother U500Xd2. ITAR registered.",
                       about)
 
 # ---------------- SoCal ----------------
-socal = hero("CNC Machining in Southern California", "Precision Parts & Fast Turnaround – R&D Machine LLC")
+socal = hero("CNC Machining in Southern California", "Murrieta shop. Fast turnaround. Local pickup.")
 socal += section(split(
-    "<h2>Your Local Partner for CNC Precision</h2>"
-    + P("R&D Machine LLC proudly serves Southern California, including Temecula, Murrieta, Riverside, and surrounding areas. While we ship parts nationwide, many of our clients appreciate having a reliable local CNC shop they can visit, consult with, and trust.")
-    + "<h3>Why Local Matters:</h3>"
-    + UL("Faster delivery or same-day pickups", "In-person engineering support", "Face-to-face project reviews", "Easy communication & consistent quality")
-    + P("We recently worked with a Temecula-based manufacturer to deliver custom aluminum fixtures with a 4-day turnaround — beating their usual lead time by over a week.",
-        "We’re proud to serve nearby communities including Temecula, Murrieta, and Riverside, and many of our clients appreciate our flexible pickup and delivery options. If you’re local and under pressure, we’re often able to fast-track urgent jobs — or even meet in person to review parts and ensure clarity before production begins. Whether you're looking for precision metal parts, laser engraving, or complete prototyping support, R&D Machine LLC is your go-to shop in Southern California. We invite you to explore our full list of services, or request a quote to see how fast and competitively we can turn your design into reality."),
+    "<h2>Your Local 5-Axis Shop</h2>"
+    + P("We're in Murrieta and do a lot of work for companies in Temecula, Riverside and the rest of the Inland Empire. We ship anywhere in the US by UPS or FedEx, but local customers can pick up parts and go over a job in person.")
+    + "<h3>Why Local Helps:</h3>"
+    + UL("Local pickup and drop-off, sometimes same day", "Go over the print face to face before we cut", "Rush jobs when the schedule allows", "One person to call, start to finish")
+    + P("A Temecula manufacturer needed aluminum fixtures fast. We turned them in 4 days, more than a week ahead of their usual lead time.",
+        "If you're local and in a bind, send the files or call. Machined parts, part marking, prototypes or printed parts, we'll tell you straight how fast we can turn it."),
     "parts-batch-2022a.jpg", "Batch of machined aluminum parts"))
 PAGES["/cnc-machining-southern-california"] = ("cnc-machining-southern-california.html",
-    "CNC Machining in Southern California | Precision Parts & Fast Turnaround – R&D Machine LLC",
-    "Looking for CNC machining in Southern California? R&D Machine LLC offers custom metal parts, 5-axis milling, and engineering support with fast turnaround.",
+    "CNC Machining in Southern California | Murrieta & Temecula Machine Shop – R&D Machine LLC",
+    "5-axis CNC machine shop in Murrieta, serving Temecula, Riverside and Southern California. Local pickup, fast turnaround, nationwide shipping.",
     socal)
 
 # ---------------- Services ----------------
 svc = [
-    ("Custom Part Production", "rdmachine.jpg", "Our custom CNC machining services deliver high-precision parts tailored to meet the specific needs of industries like automotive, aerospace, and electronics. From simple designs to intricate components, we ensure exact specifications and top-quality results every time."),
-    ("Precision Engraving & Marking", "lg2.jpg", "Add custom engravings or markings to your parts for unique branding, serial numbers, or product identification. Our CNC engraving service offers clean, detailed engravings on metal, wood, and plastic surfaces."),
-    ("Rapid Prototyping", "sc.jpg", "Bring your ideas to life quickly and accurately with our rapid prototyping service. We create prototypes with precision, allowing you to test and refine designs before moving to full-scale production, saving you time and cost in the development process."),
-    ("Reverse Engineering and Part Replication", "dd2.jpg", "Need a replacement for a discontinued or specialized part? Our reverse engineering and part replication service accurately recreates existing parts, giving you access to hard-to-find or custom solutions with exact precision."),
+    ("Machined Parts", "rdmachine.jpg", "Milled parts in aluminum, steel, stainless, titanium, brass and plastics, machined to your print. Everything from simple brackets to multi-sided 5-axis parts."),
+    ("Part Marking & Engraving", "lg2.jpg", "Part numbers, serial numbers and logos marked with a 60W fiber laser. Clean, permanent marks on metal and plastic parts."),
+    ("Prototypes", "sc.jpg", "Get first articles in hand fast so you can check fit and function before you commit to a production run. We'll flag anything that'll cost you once you go to volume."),
+    ("Reverse Engineering", "dd2.jpg", "Discontinued or worn-out part with no drawing? Send it in. We'll measure it, model it and machine a replacement."),
 ]
-services = hero("R&D Machine - List of Services", "R&D Machine LLC hosts a group of individuals with over 20+ years of experience in professional machining and who understand the importance of meeting deadlines and providing exceptional work at the same time.")
+services = hero("Services", "20+ years of combined machining experience, and we take due dates seriously.")
 services += section('<div class="cards photo-cards">' + "".join(
     f'<div class="card"><img src="/images/{i}" alt="{e(t)}" loading="lazy"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, i, d in svc) + "</div>")
 PAGES["/services"] = ("services.html",
-    "Custom CNC Machining Services | Precision Metal Parts & Laser Engraving in Southern California",
-    "Professional CNC Machinist in Southern California specializing in custom metal parts and laser engraving. Offering quick quotes, fast turnaround times, and comprehensive engineering services for product design and R&D. Serving large and small companies with precision and reliability.",
+    "CNC Machining Services | Machined Parts, Prototypes & Laser Marking – R&D Machine LLC",
+    "5-axis CNC machined parts, prototypes, reverse engineering and laser part marking from an in-house machine shop in Murrieta, Southern California.",
     services)
 
 # ---------------- CNC Machinery ----------------
-cncm = hero("What exactly is CNC Machining?", cta=False, img="housing-2024b.jpg")
+cncm = hero("What Is CNC Machining?", cta=False, img="housing-2024b.jpg")
 cncm += section(split(P(
-    "CNC (Computer Numerical Control) machining is a manufacturing process that utilizes computerized controls and precision tools to remove material from a workpiece, creating custom-designed parts and components. This advanced technology allows for high levels of accuracy and repeatability, making it an essential method in modern manufacturing. CNC machining is used in various industries, including aerospace, automotive, electronics, and medical devices, due to its ability to produce complex shapes and fine details with exceptional precision.",
-    "Examples of items made with CNC machining include intricate aircraft components, precision automotive parts, custom-designed medical implants, and high-performance electronic enclosures. The process involves programming the machine with specific instructions using G-code, which directs the movement and operation of cutting tools to achieve the desired shape and dimensions.",
-    "CNC machining services offer several advantages, including enhanced efficiency, reduced waste, and consistent quality. The capability to perform rapid prototyping and production machining makes CNC machinery a versatile and indispensable tool in today's competitive manufacturing landscape. By utilizing CNC precision machining, businesses can ensure the production of high-quality parts that meet exacting standards and specifications.",
-    "Consistency: Ensures uniformity and high quality across large production runs.")
-    + '<h3>Crafting Custom Metal based in Murrieta, Southern California</h3><p><a class="btn" href="/request-quote">Request a Quote Now</a></p>',
+    "CNC machining cuts a part out of solid stock. The machine follows a program (G-code) that drives the cutting tools along the toolpaths needed to make your part, so part 50 comes out the same as part 1.",
+    "It's how most precision metal parts get made: aircraft brackets, automotive parts, medical device housings, electronics enclosures. If a part needs tight tolerances, a good surface finish and real material properties, it's probably machined.",
+    "Why machine it instead of printing or casting it? You get real material instead of a substitute, tight tolerances, parts in days, and no tooling to pay for. Once a job is proven out, it repeats run after run.",
+    "In our shop, programs are written in Mastercam and run on 5-axis mills, so most parts get done in fewer setups.")
+    + '<h3>Machined in Murrieta, Southern California</h3><p><a class="btn" href="/request-quote">Request a Quote</a></p>',
     "cncpart.jpg", "CNC machined part"))
 PAGES["/cnc-machinery"] = ("cnc-machinery.html",
-    "CNC Machining Services | Custom Metal Parts, Prototyping & Engraving – R&D Machine LLC",
-    "Explore R&D Machine LLC’s full range of CNC machining services, including custom metal parts, laser engraving, rapid prototyping, and high-precision production machining. Serving Southern California with fast turnaround and expert engineering support for all industries.",
+    "What Is CNC Machining? | Machined Parts & Prototypes – R&D Machine LLC",
+    "How CNC machining works and when to use it. R&D Machine LLC machines precision metal and plastic parts on 5-axis mills in Murrieta, Southern California.",
     cncm)
 
 # ---------------- 5-Axis ----------------
-fa = hero("Our 5-Axis Machining Advantage", "The Power of 5-Axis CNC Machining", img="housing-2024a.jpg")
+fa = hero("5-Axis Machining", "More sides in one setup", img="housing-2024a.jpg")
 fa += section(split(P(
-    "When I started R&D Machine LLC, I knew 5-axis machining would be essential to meet the needs of modern manufacturers. Our UMC-400S 5-axis machine lets us do what traditional machines can’t — machine all sides of a part in one setup, save time, and maintain incredibly tight tolerances.",
-    "We recently machined a turbine-style aluminum prototype with 5 separate surfaces. The customer had tried three other shops before us. Thanks to our 5-axis setup, we finished the part within 48 hours — and it was flawless.",
-    "This type of precision isn’t just helpful — it’s essential for medical, aerospace, and high-performance automotive applications.",
-    "Whether you're bringing a complex design or just an idea, we’ll guide you through the process and deliver parts that meet your exact specs.",
-    "Our UMC-400S 5-Axis CNC Machine gives us the ability to manufacture highly complex parts with greater accuracy, fewer setups, and faster lead times."),
+    "5-axis was the plan from day one. Our Haas UMC-400 and Brother U500Xd2 can reach five sides of a part in one setup, so there's less re-fixturing and less tolerance stack-up between features.",
+    "We recently ran a turbine-style aluminum prototype with 5 separate surfaces. The customer had already tried three other shops. We had it done in 48 hours, and it came out right.",
+    "That matters most on aerospace, medical and performance automotive parts, where features have to line up with each other.",
+    "Send a finished model or a rough idea. We'll tell you how we'd hold it and what it'll take."),
     "umc400-screenshot.jpg", "Haas UMC-400 5-axis machining center"))
 fa += section(
-    '<div class="cols3"><div><h3>Benefits of 5-Axis Machining:</h3>'
-    + UL("Machine all sides of a part in one setup", "Achieve tighter tolerances and smoother finishes", "Reduce production costs and cycle time", "Ideal for intricate geometries and high-precision industries")
-    + "</div><div><h3>Our 5-Axis Capabilities Include:</h3>"
-    + UL("Multi-face cutting and contouring", "Simultaneous 5-axis operations", "Work with metals like aluminum, titanium, steel, and brass", "Surface finishing, deburring, and engraving")
-    + "</div><div><h3>Who Uses Our 5-Axis Services?</h3>"
-    + UL("Aerospace engineers needing lightweight, strong components", "Medical device manufacturers requiring extreme precision", "Automotive fabricators creating complex performance parts")
-    + "</div></div><p>Let R&D Machine LLC be your trusted partner in 5-axis manufacturing.</p>", "alt")
+    '<div class="cols3"><div><h3>Why 5-Axis:</h3>'
+    + UL("Five sides in one setup", "Less stack-up between features", "Better finishes on contoured surfaces", "Fewer ops and shorter cycle times")
+    + "</div><div><h3>What We Run:</h3>"
+    + UL("3+2 positional work", "Full simultaneous 5-axis", "Aluminum, steel, stainless, titanium and brass", "Deburring and laser part marking in-house")
+    + "</div><div><h3>Who Sends Us 5-Axis Work:</h3>"
+    + UL("Aerospace and defense", "Medical device", "Automotive and motorsports")
+    + "</div></div><p>Got a part that's been a pain to fixture? Send it over.</p>", "alt")
 PAGES["/5-axis-machining"] = ("5-axis-machining.html",
     "5-Axis CNC Machining Services | Complex Metal Parts & Prototyping – R&D Machine LLC",
-    "R&D Machine LLC uses the UMC-400S 5-axis machine to create complex parts, prototypes, and high-precision components for demanding industries like aerospace and medical.",
+    "5-axis CNC machining on a Haas UMC-400 and Brother U500Xd2. Complex parts, prototypes and tight-tolerance work for aerospace, medical and automotive.",
     fa)
 
 # ---------------- Industries ----------------
-ind = hero("Industries We Serve", "CNC Machining Built for Your Industry")
+ind = hero("Industries We Serve", "Parts for people who need them right")
 ind += section(split(P(
-    "At R&D Machine LLC, we’ve had the opportunity to work with companies across multiple industries — from startups prototyping new designs to large manufacturers scaling production.",
-    "In aerospace, we recently machined a lightweight bracket with tight tolerances using the UMC-400S. The part had to withstand high vibration and be made from titanium. It was one of the most rewarding challenges we’ve tackled.",
-    "In the medical space, we produced a batch of custom stainless steel components for surgical tools. These required clean finishes and flawless precision — again, our 5-axis machine allowed us to get it right the first time.",
-    "Whether you’re in automotive, electronics, defense, or another field, we understand that reliability matters. Our shop was built to support industries that demand accuracy, quick turnarounds, and high-performance materials."),
+    "We make parts for startups prototyping a first design and for manufacturers running production.",
+    "Aerospace: a lightweight titanium bracket on the UMC, with tight tolerances, that had to hold up to heavy vibration. One of the more satisfying jobs we've run.",
+    "Medical: a batch of stainless components for surgical tools that needed clean finishes. 5-axis let us get them right the first time.",
+    "We also do work for automotive, electronics and defense customers. Whatever the industry, the part has to match the print and show up on time."),
     "parts-batch-2022b.jpg", "Batch of machined aluminum parts"))
 ind += section(
-    "<h2>Precision CNC Solutions for Every Industry</h2>"
-    + P("At R&D Machine LLC, we partner with businesses across a wide range of industries, delivering custom-machined parts with speed and precision.")
+    "<h2>Who We Make Parts For</h2>"
     + '<div class="cards">'
     + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in [
-        ("Aerospace & Defense", "We machine lightweight, high-strength parts with strict tolerance control using our UMC-400S, ensuring optimal performance in flight-critical components."),
-        ("Medical & Healthcare", "From surgical tools to device housings, our 5-axis capabilities meet the tight tolerances and material standards required for medical applications."),
-        ("Automotive & Motorsports", "We manufacture custom brackets, engine components, and performance parts with rapid prototyping and consistent quality in every batch."),
-        ("Electronics & Technology", "Need enclosures, heat sinks, or mounts? We machine precision aluminum and plastic components used in tech applications.")])
-    + "</div><h3>Why Industries Trust R&D Machine LLC</h3>"
-    + UL("High-performance 5-axis machining", "Materials expertise: aluminum, titanium, stainless steel, and more.", "Engineering support for design and R&D", "Fast turnaround and scalable production"), "alt")
+        ("Aerospace & Defense", "Lightweight, high-strength parts with tight tolerance control. ITAR registered and CMMC Level 1."),
+        ("Medical & Healthcare", "Surgical tool components and device housings in stainless, titanium and aluminum, held to tight tolerances."),
+        ("Automotive & Motorsports", "Brackets, mounts and performance parts, from first prototype to repeat runs."),
+        ("Electronics & Technology", "Enclosures, heat sinks and mounts in aluminum and plastic.")])
+    + "</div><h3>Why Engineers Send Us Work</h3>"
+    + UL("5-axis mills that cut down setups", "Aluminum, titanium, stainless and more", "DFM feedback before we cut", "Fast turn on prototypes, repeatable on production"), "alt")
 PAGES["/industries-served"] = ("industries-served.html",
     "Industries We Serve | CNC Machining for Aerospace, Medical, Automotive & More – R&D Machine LLC",
-    "R&D Machine LLC supports aerospace, medical, automotive, and electronics industries with precision CNC machining and 5-axis services powered by our UMC-400S.",
+    "CNC machined parts for aerospace and defense, medical, automotive and electronics. ITAR registered 5-axis shop in Murrieta, CA.",
     ind)
 
 # ---------------- UMC-400 ----------------
@@ -293,165 +297,171 @@ PAGES["/umc-400"] = ("umc-400.html",
     umc)
 
 # ---------------- Surface finishing ----------------
-sf = hero("We Finish What We Start — Literally", cta=False, img="lever-2020.jpg")
+sf = hero("Finishing", "Parts that come back ready to install", cta=False, img="lever-2020.jpg")
 sf += section(split(
-    P("Machining the perfect part is only half the job. At R&D Machine LLC, we offer in-house and partnered surface finishing services to ensure your parts are not only functional — but production-ready.")
-    + "<h3>Our Finishing Capabilities:</h3>"
-    + UL("Anodizing (Type II & III) – For corrosion resistance and visual appeal.", "Bead Blasting – Matte surface finish ideal for enclosures or consumer parts.",
-         "Powder Coating – Durable finish in a wide range of colors.", "Deburring – Manual and automated deburring for smooth edges.",
-         "Plating – Nickel and zinc options available via trusted local partners.")
-    + "<h3>Sample Project</h3>"
-    + P("For a recent medical client, we machined a stainless steel casing and finished it with electropolishing to meet surgical-grade smoothness and biocompatibility. It passed all inspections on the first try."),
+    P("A part isn't done when it comes off the machine. We deburr and break edges here, and we handle outside finishing for you through local finishers we trust, so you get one quote and one delivery.")
+    + "<h3>Finishes We Offer:</h3>"
+    + UL("Anodize, Type II and Type III: corrosion and wear resistance, plus color.", "Bead blast: an even matte finish for enclosures and visible parts.",
+         "Powder coat: a tough finish in a wide range of colors.", "Deburr and edge break: no sharp edges or burrs.",
+         "Plating: nickel and zinc through local platers.")
+    + "<h3>Sample Job</h3>"
+    + P("For a medical customer, we machined a stainless steel casing and had it electropolished for a smooth, clean surface. It passed their inspection the first time."),
     "linear-stages-2018.jpg", "Black-finished machined linear stage assemblies"))
 sf += section(P(
-    "Many of our clients pair finishing with our 5-axis CNC machining services to create parts that don’t just meet function — but also meet form. For example, when working with aerospace components that require corrosion resistance and visual clarity, we often recommend Type II anodizing followed by light bead blasting. This combination not only protects the metal but gives it a uniform, professional appearance, especially for assemblies that are visible in final products.",
-    "We also offer finishing support as part of full-cycle jobs that include engineering and DFM services. If your team is unsure which finish is best for your material or use case, we’re happy to provide guidance early in the process. In fact, collaborating at the design phase often helps reduce unnecessary costs and avoid rework due to post-machining distortion or finish incompatibility. Let’s finish your next project strong — from rough stock to ready-to-ship."), "alt")
+    "Put the finish on your print or quote request. If you're not sure what to call out, ask. For aerospace parts that need corrosion resistance and a clean look, a common callout is bead blast followed by Type II anodize.",
+    "Choosing the finish early also avoids surprises, like anodize buildup on tight bores and threads, or thin parts that move after machining. We'll catch that during DFM review, before the part is cut."), "alt")
 PAGES["/surface-finishing"] = ("surface-finishing.html",
     "CNC Surface Finishing Services | Anodizing, Powder Coating & More – R&D Machine LLC",
-    "We offer CNC surface finishing services including anodizing, bead blasting, deburring, powder coating, and plating to complete your project with precision.",
+    "Anodize Type II and III, bead blast, powder coat, plating and deburring for CNC machined parts. One quote and one delivery from R&D Machine LLC.",
     sf)
 
-# ---------------- Technology ----------------
-tech = hero("Investing in Precision", "Our Equipment, Your Advantage", img="umc400-screenshot.jpg", cta=False)
+# ---------------- Technology (Equipment) ----------------
+equip = [
+    ("Haas UMC-400", "5-axis vertical machining center with a trunnion rotary table. Full simultaneous 5-axis and 3+2 work."),
+    ("Brother U500Xd2-5AX", "High-speed 5-axis machining center with fast tool changes, built for quick cycle times on small, detailed parts."),
+    ("Formlabs Form 4L", "Large-format resin (SLA) printer for detailed prototypes, jigs and fixtures in standard and engineering resins."),
+    ("Bambu Lab H2D", "Dual-nozzle FDM printer with 2 AMS units for multi-material and multi-color prints, including carbon and glass-filled nylons."),
+    ("60W Fiber Laser", "Permanent part numbers, serials and logos on metal parts."),
+    ("Mastercam 2026", "CAM programming, including multiaxis toolpaths."),
+]
+tech = hero("Our Equipment", "Every part is made on these machines, in our shop", img="umc400-screenshot.jpg", cta=False)
 tech += section(split(P(
-    "As the owner of R&D Machine LLC, I’ve always believed in investing in the best tools to do the best work. That’s why we’re proud to operate the Haas UMC-400S 5-axis machining center — a game-changer for our shop and our clients. This machine allows us to take on projects that require complex angles, ultra-tight tolerances, and fewer setups. Whether we’re machining aerospace brackets or intricate prototype housings, the UMC-400S consistently delivers speed and precision.",
-    "One recent project involved a multi-surface medical device housing with a tolerance under ±0.001\". Using our UMC-400S, we completed it in a single setup and delivered it three days early — the client was thrilled.")
-    + '<p class="sig">— Owner</p>', "housing-2024b.jpg", "5-axis machined aluminum housing"))
+    "I've put the money into machines that let a small shop take on work that usually goes to bigger shops. The two 5-axis mills handle complex angles and tight tolerances in fewer setups, from aerospace brackets to prototype housings.",
+    "One recent job was a multi-sided medical device housing held under ±.001\". We ran it in one setup on the UMC and shipped it three days early.")
+    + '<p class="sig">— Jesse, Owner</p>', "housing-2024b.jpg", "5-axis machined aluminum housing"))
 tech += section(
-    "<h2>We’re more than just machinists. We’re problem-solvers who rely on technology to make your project a success.</h2>"
-    + P("At R&D Machine LLC, we invest in the latest machining technology to ensure accuracy, consistency, and efficiency for every project. Our cutting-edge facility is centered around the Haas UMC-400S 5-Axis CNC Machine, known for its unmatched versatility and tight-tolerance capabilities.")
-    + '<div class="cols2"><div><h3>Meet Our UMC-400S</h3><p>The UMC-400S is a high-performance 5-axis vertical machining center that enables:</p>'
-    + UL("Full 5-axis contouring for complex geometries", "Increased throughput with reduced setups", "Ultra-precise cuts on all faces of a part", "Ideal for aerospace, automotive, medical, and prototyping applications.")
-    + "</div><div><h3>Our CNC Equipment Lineup Includes:</h3>"
-    + UL("Haas UMC-400S 5-Axis Machining Center", "High-speed CNC mills and lathes", "Dedicated stations for laser engraving and part finishing.")
-    + "</div></div>" + P("Our modern equipment allows us to meet demanding production needs with quick turnaround and zero compromise on quality."), "alt")
+    "<h2>The Machines</h2>"
+    + P("No brokers and no outsourcing on machining or printing. If we quote it, we make it here.")
+    + '<div class="cards">'
+    + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in equip)
+    + "</div>", "alt")
 PAGES["/technology"] = ("technology.html",
-    "Advanced CNC Equipment | 5-Axis Machining with UMC-400S – R&D Machine LLC",
-    "At R&D Machine LLC, we use advanced equipment like the UMC-400S 5-axis machine to deliver precise, high-quality metal parts with fast turnaround for any industry.",
+    "Our Equipment | Haas UMC-400, Brother U500Xd2, Form 4L & H2D – R&D Machine LLC",
+    "The machines behind every part: Haas UMC-400 and Brother U500Xd2 5-axis mills, a Formlabs Form 4L, a Bambu Lab H2D and a 60W fiber laser.",
     tech)
 
 # ---------------- Materials ----------------
-mat = hero("Precision Machining Across the Toughest Materials", cta=False, img="parts-batch-2022a.jpg")
+mat = hero("Materials We Machine", cta=False, img="parts-batch-2022a.jpg")
 mat += section(split(
-    P("At R&D Machine LLC, we don’t just work with metal — we work with the right metal for your part, your environment, and your performance needs. Our advanced CNC machines, including the UMC-400S 5-axis system, are equipped to handle a wide variety of materials with tight tolerances and clean finishes.")
-    + "<h3>Common Materials We Work With:</h3>"
-    + UL("Aluminum (6061, 7075, 2024) – Lightweight and ideal for aerospace, automotive, and prototyping.",
-         "Stainless Steel (304, 316, 17-4 PH) – Used in medical, food-grade, and industrial applications.",
-         "Titanium – Strong, corrosion-resistant, and perfect for aerospace and surgical components.",
-         "Inconel & Exotic Alloys – Heat-resistant and tough to machine, but we do it efficiently.",
-         "Brass & Copper – Excellent for electrical conductivity and mechanical fittings.")
-    + "<h3>Real Projects, Real Materials</h3>"
-    + P("We recently machined a series of 7075 aluminum aerospace brackets in under a week, and a batch of 316 stainless housings for a medical OEM. Each project demanded different feeds, tooling, and setups — and we delivered with precision."),
+    P("Pick the material for the job, not for the shop. We cut a wide range of metals and plastics on our 5-axis mills and can help you choose if you're not sure.")
+    + "<h3>Common Materials:</h3>"
+    + UL("Aluminum (6061, 7075, 2024): light and machines well. Prototypes, aerospace, automotive.",
+         "Stainless steel (304, 316, 17-4 PH): medical, food-grade and industrial parts.",
+         "Titanium: strong, light and corrosion resistant. Aerospace and surgical parts.",
+         "Inconel and other high-temp alloys: hard on tools, but we run them.",
+         "Brass and copper: electrical parts and fittings.",
+         "Plastics such as Delrin (acetal): fixtures, wear parts and insulators.")
+    + "<h3>Recent Jobs</h3>"
+    + P("We recently ran a series of 7075 aluminum aerospace brackets in under a week, and a batch of 316 stainless housings for a medical OEM. Each job needed different speeds and feeds, tooling and workholding."),
     "housing-2024a.jpg", "Machined aluminum part"))
 PAGES["/materials-we-machine"] = ("materials-we-machine.html",
     "Materials We Machine | Aluminum, Stainless Steel, Titanium & More – R&D Machine LLC",
-    "R&D Machine LLC specializes in machining aluminum, titanium, stainless steel, Inconel, brass, and other metals with high precision using 5-axis CNC technology.",
+    "We machine aluminum, stainless steel, titanium, Inconel, brass, copper and plastics like Delrin on 5-axis CNC mills in Murrieta, CA.",
     mat)
 
 # ---------------- Engineering ----------------
-eng = hero("Smarter Design Leads to Better Machining", cta=False, img="housing-2024b.jpg")
+eng = hero("Engineering & DFM", "Better parts start before the first chip", cta=False, img="housing-2024b.jpg")
 eng += section(split(
-    P("Over the years, we’ve helped dozens of clients refine their designs before they ever hit the machine. Our Design for Manufacturability (DFM) services help reduce cost, machining time, and failure rates.")
+    P("A lot of a part's cost gets locked in before it ever hits the machine. We review your model and print and tell you what's driving cost: deep pockets, tight inside corners, tolerances tighter than the part needs, or features that force an extra setup.")
     + "<h3>What We Do:</h3>"
-    + UL("Review 3D CAD files for machinability", "Recommend changes to reduce tooling and fixturing", "Optimize designs for 5-axis CNC setups", "Collaborate on prototype iterations with full feedback")
-    + "<h3>Case Example</h3>"
-    + P("A startup came to us with a 9-part prototype assembly. We helped them consolidate it into 3 parts, cutting cost by 40% and machining time in half — all without compromising strength or function.",
-        "Let us be your design partner, not just your machine shop."),
+    + UL("Review your CAD for machinability", "Suggest changes that cut setups and fixturing", "Set parts up to run in as few ops as possible on 5-axis", "Work through prototype revisions with you")
+    + "<h3>Example Job</h3>"
+    + P("A startup brought us a 9-part prototype assembly. We helped them get it down to 3 parts, which cut cost about 40% and machining time in half, without giving up strength or function.",
+        "Send it to us before you release the print."),
     "rdmachine.jpg", "Machined parts"))
 eng += section(P(
-    "Our team also partners with engineers early in the product development process to avoid costly redesigns and tooling errors. Many clients send us STEP files or CAD models that look great on screen but include overhangs, tight inside corners, or tolerances that can be optimized. Through our DFM and engineering support services, we offer hands-on feedback that saves both time and money during production.",
-    "This is especially useful when combined with our 5-axis CNC machining, where smart part design can reduce setup time and eliminate unnecessary operations. For instance, we recently helped a client convert a complex bracket into a design that could be machined in one setup — all without compromising strength. By involving us early, they cut costs by 35% and got their prototypes delivered a week ahead of schedule."), "alt")
+    "Plenty of models look fine on screen but have sharp inside corners an endmill can't cut, thin walls that will chatter, or tolerances tighter than the part needs. Catching that early saves a redesign and a scrapped first article.",
+    "Recently, we helped a customer rework a complex bracket so it could be machined in one setup without losing strength. Cost dropped 35%, and the prototypes shipped a week ahead of schedule."), "alt")
 PAGES["/engineering-services"] = ("engineering-services.html",
     "Engineering Support & DFM Services | CNC Machining Optimization – R&D Machine LLC",
-    "We offer engineering support and design-for-manufacturability services to help clients optimize their CNC parts for cost, strength, and precision.",
+    "Design-for-manufacturability (DFM) review for CNC parts: we flag what drives cost and setups before your part is cut.",
     eng)
 
 # ---------------- Gallery ----------------
 gal_imgs = [("housing-2024a.jpg", "5-axis machined aluminum housing"), ("housing-2024b.jpg", "5-axis machined aluminum housing, inside"),
             ("parts-batch-2022a.jpg", "Production batch of machined aluminum parts"), ("linear-stages-2018.jpg", "Machined linear stage assemblies"),
             ("lever-2020.jpg", "Machined lever with engraved logo"), ("shop-2024-02-18.jpg", "In the shop"),
-            ("rdmachine.jpg", "Custom part production"), ("lg2.jpg", "Engraving and marking"), ("sc.jpg", "Prototype part"), ("dd2.jpg", "Replicated part")]
-gal = hero("Case Studies & Project Gallery", cta=False, img="parts-batch-2022b.jpg")
-gal += section(P("Our shop is full of stories — each part we machine represents a client’s goal, challenge, or innovation. Here are a few projects we’re especially proud of:")
+            ("rdmachine.jpg", "Machined parts"), ("lg2.jpg", "Laser part marking"), ("sc.jpg", "Prototype part"), ("dd2.jpg", "Reverse-engineered replacement part")]
+gal = hero("Project Gallery", cta=False, img="parts-batch-2022b.jpg")
+gal += section(P("A few jobs we're proud of:")
     + '<div class="cards">' + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in [
-        ("Aerospace Connector Housing", "This was a five-axis aluminum part with interior features that couldn’t be reached by a standard mill. We used our UMC-400S to complete the job in a single operation. It shipped out in 3 days."),
-        ("Medical Sensor Casing", "A local client needed a durable yet lightweight casing for a wireless medical sensor. Using our CNC equipment and aluminum stock, we delivered a prototype that passed their field test without revisions."),
-        ("Custom Car Performance Mounts", "We machined 150 identical steel engine mounts for a high-end performance shop. Every mount had to be consistent. Using our setup, we ran the full batch with zero rework.")])
-    + "</div>" + P("When you work with us, you’re getting more than parts. You’re getting a team that cares about the outcome as much as you do."))
-gal += section("<h2>Behind the Scenes at R&amp;D Machine LLC</h2><div class=\"gallery\">"
+        ("Aerospace Connector Housing", "A 5-axis aluminum part with internal features a 3-axis mill couldn't reach. We finished it in one op on the UMC, and it shipped in 3 days."),
+        ("Medical Sensor Casing", "A light but tough aluminum casing for a wireless medical sensor. The prototype passed the customer's field test with no revisions."),
+        ("Performance Engine Mounts", "150 steel engine mounts for a performance shop. We proved out the setup, ran the full batch, and had zero rework.")])
+    + "</div>" + P("We care whether your part works, not just whether it shipped."))
+gal += section("<h2>Around the Shop</h2><div class=\"gallery\">"
     + "".join(f'<a href="/images/{i}"><img src="/images/{i}" alt="{e(a)}" loading="lazy"></a>' for i, a in gal_imgs) + "</div>", "alt")
 PAGES["/gallery"] = ("gallery.html",
-    "CNC Machining Case Studies | Custom Projects & Results – R&D Machine LLC",
-    "See how R&D Machine LLC delivers results with real-world CNC machining projects using our UMC-400S. Custom parts, tight tolerances, and fast delivery.",
+    "CNC Machining Project Gallery | Real Parts & Jobs – R&D Machine LLC",
+    "Photos and short write-ups of real CNC machining jobs from R&D Machine LLC: 5-axis housings, medical casings and production runs.",
     gal)
 
 # ---------------- FAQs ----------------
 faqs = [
-    ("What is CNC Machinery?", "CNC machinery, or Computer Numerical Control machinery, refers to automated machines that are operated by precisely programmed commands encoded on a computer rather than manually controlled by hand. These machines are used in manufacturing to create highly precise and complex parts and components."),
-    ("What are your normal turnaround times?", "Turnaround times vary depending on the project. When you submit a request for quote, our staff will review the files and can then provide you with pricing and a better time estimate. We handle small to very large orders which are shipped from our warehouse to your assigned location."),
-    ("Where is your company located? Can you deliver nationwide?", "R&D Machine LLC is based in Riverside county, California but we are able to create, complete and ship out orders throughout the United States and some approved countries."),
-    ("How long does it take to receive a quote?", "We understand your time is crucial, so we try to deliver a quote within 1-2 hours through normal business hours on Pacific Standard Time. Sometimes you can even get your quote information after hours, but again we try to send your quote faster than most competitors."),
-    ("How do I submit my files to receive a quote?", "Files can be accepted in the (CAD/CAM format, also G-code, DXF, STEP and IGES) formats. Visit our Request Quote page to upload your files and quantities information."),
-    ("What types of parts do you make?", "R&D Machine LLC specializes in custom metal parts such as steel aerospace parts, metal automotive pieces, and can even create plastic components. Laser engraving is also an option as an addon."),
-    ("How does your pricing compare?", "R&D Machine LLC is super-competitive as we have our own equipment capable of handling your projects. Many customers compare our pricing with Xometry and find that we can often beat their pricing and lead times."),
-    ("Do you offer plating and anodizing?", "Yes, we have a full service plating service for anodizing and most other aerospace specific plating. Just submit your specs on our Request Quote page."),
+    ("What is CNC machining?", "A computer-controlled machine follows a program to cut your part out of solid stock. It's how most precision metal parts are made, and every part in the run comes out the same."),
+    ("What are your normal lead times?", "It depends on the part, material, quantity and finish. Upload your model to the instant quote for a ballpark, or send a quote request and we'll give you a firm price and ship date. We handle small and large orders and ship anywhere in the US."),
+    ("Where are you located? Do you ship nationwide?", "We're in Murrieta, CA, in Riverside County. We ship by UPS or FedEx throughout the United States and to some approved countries."),
+    ("How long does it take to get a quote?", "Use the instant quote: upload a STEP or STL file and you'll see a price in seconds. For a firm quote, we try to get back to you within 1-2 hours during business hours, Pacific time, and sometimes after hours."),
+    ("How do I send my files?", "Upload STEP or STL files to the instant quote and attach your PDF print. You can also email STEP, IGES, DXF or native CAD files with a print to jesse@rdm-cnc.com. For export-controlled (ITAR) data, contact us first and we'll set up a secure transfer."),
+    ("What kind of parts do you make?", "Machined metal and plastic parts: aerospace brackets and housings, automotive and motorsports parts, fixtures and enclosures. We also 3D print resin and FDM parts and laser mark part numbers."),
+    ("How does your pricing compare?", "We run our own machines, so there's no middleman markup. Customers who compare us with Xometry often find we can beat their price and lead time."),
+    ("Do you offer anodizing and plating?", "Yes. We send anodize (Type II and III), plating and other finishes out to local finishers we trust and handle it all for you. Put the spec on your print or in your quote request."),
 ]
-fq = hero("Frequently Asked Questions", "Most Frequently Asked Questions can be found here.", cta=False, img="lever-2020.jpg")
+fq = hero("Frequently Asked Questions", "Quick answers on quotes, lead times, files and finishing.", cta=False, img="lever-2020.jpg")
 fq += section("".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in faqs))
 PAGES["/faqs"] = ("faqs.html",
-    "CNC Machining FAQs | Answers About Custom Parts, Prototyping & Services – R&D Machine LLC",
-    "Have questions about CNC machining services, turnaround times, or custom part capabilities? R&D Machine LLC’s FAQ page covers everything you need to know about precision machining, prototyping, materials, and more.",
+    "CNC Machining FAQs | Quotes, Lead Times, Files & Finishing – R&D Machine LLC",
+    "Answers about quotes, lead times, file types, materials, pricing and finishing at R&D Machine LLC, a 5-axis CNC shop in Murrieta, CA.",
     fq)
 
 # ---------------- Contact ----------------
 FORM_ACTION = "https://formsubmit.co/" + EMAIL   # FormSubmit emails each submission to EMAIL
-ct = hero("General Questions?", "Send us a message here.", cta=False, img="shop-2024-02-18.jpg")
+ct = hero("Questions?", "Send us a message and we'll get back to you.", cta=False, img="shop-2024-02-18.jpg")
 ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" method="POST">
 <input type="hidden" name="_subject" value="Website contact message – rdm-cnc.com">
 <label>Your Name<input name="name" required></label>
 <label>Email Address<input name="email" type="email" required></label>
 <label>Best Contact Number<input name="phone" type="tel"></label>
-<label>Name of Company<input name="company"></label>
-<label>Your message<textarea name="message" rows="6" required></textarea></label>
+<label>Company Name<input name="company"></label>
+<label>Your Message<textarea name="message" rows="6" required></textarea></label>
 <button class="btn" type="submit">Send Message</button></form>
 <div><h3>Reach us directly</h3><p>Based in Murrieta, CA</p><p><a href="mailto:{EMAIL}">{EMAIL}</a></p></div></div>""")
 PAGES["/contact"] = ("contact.html",
-    "Contact R&D Machine LLC | Custom CNC Machining & Precision Parts in Southern California",
-    "Get in touch with R&D Machine LLC for custom CNC machining, precision metal parts, laser engraving, and rapid prototyping. Serving businesses across Southern California with expert support and fast quotes. Call or message us today.",
+    "Contact R&D Machine LLC | CNC Machine Shop in Murrieta, Southern California",
+    "Contact R&D Machine LLC about CNC machined parts, 3D printing, laser part marking and prototypes. Based in Murrieta, CA.",
     ct)
 
 # ---------------- Request quote ----------------
-rq = hero("To Request a Quote", cta=False, img="parts-batch-2022b.jpg")
-rq += section(f"""<p class="note"><strong>Have a STEP file?</strong> <a href="/instant-quote">Get an instant estimate</a> in seconds. Your file never leaves your computer.</p>\n<p>Please fill out our estimate form below to the best of your ability. Once received, a representative will call you or email you back with quote estimate information. Your information will never be sold to any other organizations.</p>
-<p class="note"><strong>Drawings and CAD files:</strong> please email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Export-controlled (ITAR) technical data should not be sent through web forms — contact us first and we'll arrange a secure transfer.</p>
+rq = hero("Request a Quote", cta=False, img="parts-batch-2022b.jpg")
+rq += section(f"""<p class="note"><strong>Have a STEP or STL file?</strong> <a href="/instant-quote">Get an instant price</a> in seconds. Your file never leaves your computer.</p>\n<p>Fill out what you know. We'll call or email you back with a price and lead time. We never sell your information.</p>
+<p class="note"><strong>Prints and CAD files:</strong> email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Don't send export-controlled (ITAR) technical data through web forms. Contact us first and we'll set up a secure transfer.</p>
 <form class="form" action="{FORM_ACTION}" method="POST"><input type="hidden" name="_subject" value="New quote request – rdm-cnc.com"><div class="cols2">
 <label>First Name<input name="first_name" required></label>
 <label>Last Name<input name="last_name" required></label>
 <label>Company Name (if any)<input name="company"></label>
-<label>Email address<input name="email" type="email" required></label>
-<label>Best Contact Number to be reached<input name="phone" type="tel"></label>
-<label>Quantity needed<input name="quantity"></label>
-<label>Material<select name="material"><option value="">Select material type</option><option>Metal</option><option>Copper</option><option>Plastic</option><option>Other (please list below)</option></select></label>
-<label>How soon do you need order?<select name="timing"><option value="">Select</option><option>ASAP (Rush Order)</option><option>Within 7 days</option><option>Within 14-21 days</option><option>After 21 days</option></select></label>
+<label>Email Address<input name="email" type="email" required></label>
+<label>Best Contact Number<input name="phone" type="tel"></label>
+<label>Quantity<input name="quantity"></label>
+<label>Material<select name="material"><option value="">Select material</option><option>Aluminum</option><option>Steel</option><option>Stainless Steel</option><option>Titanium</option><option>Brass / Copper</option><option>Plastic (Delrin, etc.)</option><option>3D Print (Resin or FDM)</option><option>Other (please list below)</option></select></label>
+<label>When do you need parts?<select name="timing"><option value="">Select</option><option>ASAP (Rush)</option><option>Within 7 days</option><option>Within 14-21 days</option><option>After 21 days</option></select></label>
 <label>Billing Address<input name="billing_address"></label>
 <label>Shipping Address<input name="shipping_address"></label>
 </div>
-<label>Please list any special requirements or notes here.<textarea name="notes" rows="5"></textarea></label>
+<label>Finish, tolerances, special requirements or notes<textarea name="notes" rows="5"></textarea></label>
 <button class="btn" type="submit">Request a Quote</button></form>""")
 PAGES["/request-quote"] = ("request-quote.html",
-    "Request a CNC Machining Quote | Custom Metal Parts & Fast Turnaround – R&D Machine LLC",
-    "Need a quote for CNC machining or custom metal parts? R&D Machine LLC offers fast, accurate quotes with quick turnaround and expert support. Get pricing for laser engraving, prototyping, and production machining today.",
+    "Request a CNC Machining Quote | Machined & 3D Printed Parts – R&D Machine LLC",
+    "Request a quote for CNC machined or 3D printed parts from R&D Machine LLC in Murrieta, CA. Or upload a STEP or STL file for an instant price.",
     rq)
 
 # ---------------- Resources ----------------
-res = hero("CNC Knowledge, Shared", "More Info Coming Soon", cta=False, img="housing-2024a.jpg")
-res += section(P("Whether you’re an engineer, buyer, or builder — our blog is your source for helpful, actionable machining insights. We write about what we do every day, so you can make more informed decisions.")
+res = hero("Shop Notes", "More posts coming soon", cta=False, img="housing-2024a.jpg")
+res += section(P("Notes for engineers and buyers: what drives the cost of a machined part, what to put on a print, and what we've learned running a small 5-axis shop.")
     + '<p>Read our first post: <a href="/umc-400">My Journey to the HAAS UMC-400</a></p>')
 PAGES["/resources"] = ("resources.html",
     "CNC Machining Blog & Resources | 5-Axis Tips, Materials & Case Studies – R&D Machine LLC",
-    "Explore the R&D Machine LLC blog for insights on 5-axis machining, material selection, surface finishing, and real-world CNC case studies.",
+    "Shop notes from R&D Machine LLC on 5-axis machining, material selection, finishing and what drives the cost of CNC parts.",
     res)
-
 
 def rel(s):
     """Use relative links so the site works both at www.rdm-cnc.com and at a GitHub preview address."""
