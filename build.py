@@ -23,7 +23,7 @@ NAV = [
                                ("Industries Served", "/industries-served"), ("UMC-400", "/umc-400"),
                                ("Surface Finishing", "/surface-finishing")]),
     ("Equipment", "/technology", [("Materials We Machine", "/materials-we-machine"),
-                                   ("Engineering Services", "/engineering-services")]),
+                                   ("DFM & Programming", "/dfm")]),
     ("Gallery", "/gallery", []),
     ("FAQs", "/faqs", []),
     ("Contact", "/contact", [("Instant Quote", "/instant-quote"), ("Request Quote", "/request-quote")]),
@@ -207,14 +207,14 @@ svc = [
     ("Machined Parts", "rdmachine.jpg", "Milled parts in aluminum, steel, stainless, titanium, brass and plastics, machined to your print. Everything from simple brackets to multi-sided 5-axis parts."),
     ("Part Marking & Engraving", "lg2.jpg", "Part numbers, serial numbers and logos marked with a 60W fiber laser. Clean, permanent marks on metal and plastic parts."),
     ("Prototypes", "sc.jpg", "Get first articles in hand fast so you can check fit and function before you commit to a production run. We'll flag anything that'll cost you once you go to volume."),
-    ("Reverse Engineering", "dd2.jpg", "Discontinued or worn-out part with no drawing? Send it in. We'll measure it, model it and machine a replacement."),
+    ("Part Replication", "dd2.jpg", "Discontinued or worn-out part with no drawing? Send it in. We'll measure it, model it and machine a replacement."),
 ]
 services = hero("Services", "20+ years of combined machining experience, and we take due dates seriously.")
 services += section('<div class="cards photo-cards">' + "".join(
     f'<div class="card"><img src="/images/{i}" alt="{e(t)}" loading="lazy"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, i, d in svc) + "</div>")
 PAGES["/services"] = ("services.html",
     "CNC Machining Services | Machined Parts, Prototypes & Laser Marking – R&D Machine LLC",
-    "5-axis CNC machined parts, prototypes, reverse engineering and laser part marking from an in-house machine shop in Murrieta, Southern California.",
+    "5-axis CNC machined parts, prototypes, part replication and laser part marking from an in-house machine shop in Murrieta, Southern California.",
     services)
 
 # ---------------- CNC Machinery ----------------
@@ -359,29 +359,27 @@ PAGES["/materials-we-machine"] = ("materials-we-machine.html",
     "We machine aluminum, stainless steel, titanium, Inconel, brass, copper and plastics like Delrin on 5-axis CNC mills in Murrieta, CA.",
     mat)
 
-# ---------------- Engineering ----------------
-eng = hero("Engineering & DFM", "Better parts start before the first chip", cta=False, img="housing-2024b.jpg")
+# ---------------- DFM & Programming ----------------
+eng = hero("DFM & Programming", "Better parts start before the first chip", cta=False, img="housing-2024b.jpg")
 eng += section(split(
     P("A lot of a part's cost gets locked in before it ever hits the machine. We review your model and print and tell you what's driving cost: deep pockets, tight inside corners, tolerances tighter than the part needs, or features that force an extra setup.")
     + "<h3>What We Do:</h3>"
-    + UL("Review your CAD for machinability", "Suggest changes that cut setups and fixturing", "Set parts up to run in as few ops as possible on 5-axis", "Work through prototype revisions with you")
-    + "<h3>Example Job</h3>"
-    + P("A startup brought us a 9-part prototype assembly. We helped them get it down to 3 parts, which cut cost about 40% and machining time in half, without giving up strength or function.",
-        "Send it to us before you release the print."),
+    + UL("Review your CAD and print for machinability", "Flag features that add setups, fixturing or cost", "Program your parts in Mastercam to run in as few ops as possible on 5-axis", "Work through prototype revisions with you")
+    + P("Send it to us before you release the print. The design decisions stay yours. We just tell you what each one costs on the machine."),
     "rdmachine.jpg", "Machined parts"))
 eng += section(P(
     "Plenty of models look fine on screen but have sharp inside corners an endmill can't cut, thin walls that will chatter, or tolerances tighter than the part needs. Catching that early saves a redesign and a scrapped first article.",
-    "Recently, we helped a customer rework a complex bracket so it could be machined in one setup without losing strength. Cost dropped 35%, and the prototypes shipped a week ahead of schedule."), "alt")
-PAGES["/engineering-services"] = ("engineering-services.html",
-    "Engineering Support & DFM Services | CNC Machining Optimization – R&D Machine LLC",
-    "Design-for-manufacturability (DFM) review for CNC parts: we flag what drives cost and setups before your part is cut.",
+    "On one recent bracket, our feedback let the customer's team adjust the model so it could be machined in one setup. Cost dropped 35%, and the prototypes shipped a week ahead of schedule."), "alt")
+PAGES["/dfm"] = ("dfm.html",
+    "DFM & CNC Programming | Machinability Review – R&D Machine LLC",
+    "Design-for-manufacturability (DFM) review and Mastercam programming for CNC parts: we flag what drives cost and setups before your part is cut.",
     eng)
 
 # ---------------- Gallery ----------------
 gal_imgs = [("housing-2024a.jpg", "5-axis machined aluminum housing"), ("housing-2024b.jpg", "5-axis machined aluminum housing, inside"),
             ("parts-batch-2022a.jpg", "Production batch of machined aluminum parts"), ("linear-stages-2018.jpg", "Machined linear stage assemblies"),
             ("lever-2020.jpg", "Machined lever with engraved logo"), ("shop-2024-02-18.jpg", "In the shop"),
-            ("rdmachine.jpg", "Machined parts"), ("lg2.jpg", "Laser part marking"), ("sc.jpg", "Prototype part"), ("dd2.jpg", "Reverse-engineered replacement part")]
+            ("rdmachine.jpg", "Machined parts"), ("lg2.jpg", "Laser part marking"), ("sc.jpg", "Prototype part"), ("dd2.jpg", "Replacement part machined from a worn original")]
 gal = hero("Project Gallery", cta=False, img="parts-batch-2022b.jpg")
 gal += section(P("A few jobs we're proud of:")
     + '<div class="cards">' + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in [
@@ -463,6 +461,9 @@ PAGES["/resources"] = ("resources.html",
     "Shop notes from R&D Machine LLC on 5-axis machining, material selection, finishing and what drives the cost of CNC parts.",
     res)
 
+REDIRECTS = {"engineering-services.html": "/dfm"}   # old file name -> new address
+
+
 def rel(s):
     """Use relative links so the site works both at www.rdm-cnc.com and at a GitHub preview address."""
     s = s.replace('href="/"', 'href="./"')
@@ -481,6 +482,12 @@ def build():
     # 404 keeps absolute links: it is served at any depth
     (OUT / "404.html").write_text(page("/404", "Page not found – R&D Machine LLC", "Page not found.",
         section('<h1>Page not found</h1><p><a class="btn" href="/">Back to home</a></p>')), encoding="utf-8")
+    # Old page addresses forward to their new homes, so existing links and Google results keep working
+    for old, new in REDIRECTS.items():
+        (OUT / old).write_text(f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Moved</title>'
+                               f'<link rel="canonical" href="{SITE}{new}"><meta name="robots" content="noindex">'
+                               f'<meta http-equiv="refresh" content="0; url={new}"></head>'
+                               f'<body><p>This page moved to <a href="{new}">{SITE}{new}</a>.</p></body></html>\n', encoding="utf-8")
     print(f"Built {len(PAGES)} pages into {OUT}")
 
 
