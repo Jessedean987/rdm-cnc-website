@@ -238,7 +238,7 @@ fa += section(split(P(
     "We recently ran a turbine-style aluminum prototype with 5 separate surfaces. The customer had already tried three other shops. We had it done in 48 hours, and it came out right.",
     "That matters most on aerospace, medical and performance automotive parts, where features have to line up with each other.",
     "Send a finished model or a rough idea. We'll tell you how we'd hold it and what it'll take."),
-    "umc400-screenshot.jpg", "Haas UMC-400 5-axis machining center"))
+    "shop-umc400-brother.webp", "Our Haas UMC-400 and Brother U500Xd2 5-axis mills in the shop"))
 fa += section(
     '<div class="cols3"><div><h3>Why 5-Axis:</h3>'
     + UL("Five sides in one setup", "Less stack-up between features", "Better finishes on contoured surfaces", "Fewer ops and shorter cycle times")
@@ -325,7 +325,7 @@ equip = [
     ("60W Fiber Laser", "Permanent part numbers, serials and logos on metal parts."),
     ("Mastercam 2026", "CAM programming, including multiaxis toolpaths."),
 ]
-tech = hero("Our Equipment", "Every part is made on these machines, in our shop", img="umc400-screenshot.jpg", cta=False)
+tech = hero("Our Equipment", "Every part is made on these machines, in our shop", img="shop-umc400-brother.webp", cta=False)
 tech += section(split(P(
     "I've put the money into machines that let a small shop take on work that usually goes to bigger shops. The two 5-axis mills handle complex angles and tight tolerances in fewer setups, from aerospace brackets to prototype housings.",
     "One recent job was a multi-sided medical device housing held under ±.001\". We ran it in one setup on the UMC and shipped it three days early.")
