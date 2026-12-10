@@ -321,7 +321,7 @@ equip = [
     ("Brother U500Xd2-5AX", "High-speed 5-axis machining center with fast tool changes, built for quick cycle times on small, detailed parts."),
     ("Formlabs Form 4L", "Large-format resin (SLA) printer for detailed prototypes, jigs and fixtures in standard and engineering resins."),
     ("Bambu Lab H2D", "Dual-nozzle FDM printer with 2 AMS units for multi-material and multi-color prints, including carbon and glass-filled nylons."),
-    ("Helmel Phoenix CMM", "Coordinate measuring machine with a granite base, built for the shop floor. Used for first article inspection and checking critical features against your print."),
+    ("Helmel Phoenix CMM", "Coordinate measuring machine with a granite base and a 16\" x 20\" x 14\" measuring range, built for the shop floor. Used for first article inspection and checking critical features against your print."),
     ("60W Fiber Laser", "Permanent part numbers, serials and logos on metal parts."),
     ("Mastercam 2026", "CAM programming, including multiaxis toolpaths."),
 ]
