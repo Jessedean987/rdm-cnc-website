@@ -131,7 +131,7 @@ cards = [
     ("Part Marking", "Part numbers, serials and logos marked with our 60W fiber laser."),
     ("3D Printing", "Resin on a Formlabs Form 4L and FDM on a Bambu Lab H2D, for prototypes, fixtures and parts that don't need to be metal."),
     ("Programming & DFM", "We program in Mastercam. Send the model and we'll tell you what's driving cost before we cut a chip."),
-    ("Inspection", "Parts get checked against your print before they ship. If it's out, it doesn't go out."),
+    ("Inspection", "Parts get checked against your print before they ship, with critical features verified on our Helmel Phoenix CMM. If it's out, it doesn't go out."),
 ]
 home = ('<section class="quote-hero"><div class="wrap">'
         '<p class="promise"><span class="ck">✓</span><span>Parts made in-house by professionals. <strong>No brokers.</strong></span></p>'
@@ -154,7 +154,7 @@ home += section(
     "<h2>In Our Shop</h2>"
     + P("Every part is made on our own machines, right here in Murrieta. Nothing gets farmed out to another shop.")
     + UL("Haas UMC-400 5-axis machining center", "Brother U500Xd2-5AX 5-axis machining center",
-         "Formlabs Form 4L resin printer", "Bambu Lab H2D FDM printer", "60W fiber laser for part marking")
+         "Helmel Phoenix CMM for inspection", "Formlabs Form 4L resin printer", "Bambu Lab H2D FDM printer", "60W fiber laser for part marking")
     + '<p><a class="btn ghost" href="/technology">See Our Equipment</a></p>')
 testimonials = [
     ("I have been consistently impressed with the quality of work produced by R&D Machine, LLC. Their custom metal projects are a testament to the precision and expertise of their team. The use of CNC Machines allows them to create intricate and flawless pieces that have exceeded our expectations every time. I would highly recommend R&D Machine LLC Machining to any company in need of top-notch, custom metalwork.", "Brian B."),
@@ -321,6 +321,7 @@ equip = [
     ("Brother U500Xd2-5AX", "High-speed 5-axis machining center with fast tool changes, built for quick cycle times on small, detailed parts."),
     ("Formlabs Form 4L", "Large-format resin (SLA) printer for detailed prototypes, jigs and fixtures in standard and engineering resins."),
     ("Bambu Lab H2D", "Dual-nozzle FDM printer with 2 AMS units for multi-material and multi-color prints, including carbon and glass-filled nylons."),
+    ("Helmel Phoenix CMM", "Coordinate measuring machine with a granite base, built for the shop floor. Used for first article inspection and checking critical features against your print."),
     ("60W Fiber Laser", "Permanent part numbers, serials and logos on metal parts."),
     ("Mastercam 2026", "CAM programming, including multiaxis toolpaths."),
 ]
@@ -336,8 +337,8 @@ tech += section(
     + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in equip)
     + "</div>", "alt")
 PAGES["/technology"] = ("technology.html",
-    "Our Equipment | Haas UMC-400, Brother U500Xd2, Form 4L & H2D – R&D Machine LLC",
-    "The machines behind every part: Haas UMC-400 and Brother U500Xd2 5-axis mills, a Formlabs Form 4L, a Bambu Lab H2D and a 60W fiber laser.",
+    "Our Equipment | Haas UMC-400, Brother U500Xd2, Helmel CMM, Form 4L & H2D – R&D Machine LLC",
+    "The machines behind every part: Haas UMC-400 and Brother U500Xd2 5-axis mills, a Helmel Phoenix CMM, a Formlabs Form 4L, a Bambu Lab H2D and a 60W fiber laser.",
     tech)
 
 # ---------------- Materials ----------------
