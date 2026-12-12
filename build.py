@@ -121,7 +121,7 @@ def split(text_html, img, alt, reverse=False):
 
 
 QV = hashlib.md5((pathlib.Path(__file__).parent / "quote.js").read_bytes()).hexdigest()[:8]   # changes whenever quote.js changes, so browsers load the new version
-PAGES = {}; FORM_ACTION = "https://formsubmit.co/c72bb3ac926c03a6aeef89be8dbfa337"; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining & 3D Printing Quote | Upload a STEP or STL File – R&D Machine LLC", "Get an instant price on CNC machined or 3D printed parts from R&D Machine LLC. Drop in a STEP or STL file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC & 3D Printing Quote", "Drop in a STEP or STL file and see a price in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
+PAGES = {}; FORM_ACTION = "https://formspree.io/f/mrpkprqz"; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining & 3D Printing Quote | Upload a STEP or STL File – R&D Machine LLC", "Get an instant price on CNC machined or 3D printed parts from R&D Machine LLC. Drop in a STEP or STL file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC & 3D Printing Quote", "Drop in a STEP or STL file and see a price in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
 
 # ---------------- Home ----------------
 cards = [
@@ -469,7 +469,7 @@ PAGES["/faqs"] = ("faqs.html",
     fq)
 
 # ---------------- Contact ----------------
-FORM_ACTION = "https://formsubmit.co/c72bb3ac926c03a6aeef89be8dbfa337"   # FormSubmit alias for jesse@rdm-cnc.com (hides the address from spam bots)
+FORM_ACTION = "https://formspree.io/f/mrpkprqz"   # Formspree form "rdm-cnc.com" -> jesse@rdm-cnc.com
 ct = hero("Questions?", "Send us a message and we'll get back to you.", cta=False, img="shop-2024-02-18.jpg")
 ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" method="POST">
 <input type="hidden" name="_subject" value="Website contact message – rdm-cnc.com">
