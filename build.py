@@ -121,7 +121,7 @@ def split(text_html, img, alt, reverse=False):
 
 
 QV = hashlib.md5((pathlib.Path(__file__).parent / "quote.js").read_bytes()).hexdigest()[:8]   # changes whenever quote.js changes, so browsers load the new version
-PAGES = {}; FORM_ACTION = "https://formsubmit.co/" + EMAIL; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining & 3D Printing Quote | Upload a STEP or STL File – R&D Machine LLC", "Get an instant price on CNC machined or 3D printed parts from R&D Machine LLC. Drop in a STEP or STL file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC & 3D Printing Quote", "Drop in a STEP or STL file and see a price in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
+PAGES = {}; FORM_ACTION = "https://formsubmit.co/c72bb3ac926c03a6aeef89be8dbfa337"; PAGES["/instant-quote"] = ("instant-quote.html", "Instant CNC Machining & 3D Printing Quote | Upload a STEP or STL File – R&D Machine LLC", "Get an instant price on CNC machined or 3D printed parts from R&D Machine LLC. Drop in a STEP or STL file and see a price in seconds. Your file never leaves your computer.", hero("Instant CNC & 3D Printing Quote", "Drop in a STEP or STL file and see a price in seconds", img="housing-2024a.jpg", cta=False) + section(f'<div id="quote-app" data-action="{FORM_ACTION}" data-email="{EMAIL}"></div><script src="/quote.js?v={QV}" defer></script>'))
 
 # ---------------- Home ----------------
 cards = [
@@ -188,18 +188,45 @@ PAGES["/about-us"] = ("about-us.html",
                       about)
 
 # ---------------- SoCal ----------------
-socal = hero("CNC Machining in Southern California", "Murrieta shop. Fast turnaround. Local pickup.")
+FAQ = lambda qa: "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in qa)
+socal = hero("CNC Machining & Custom Part Prototyping in Southern California",
+             "In-house 5-axis machining and 3D printing in Murrieta, CA. Local pickup, fast turnaround.")
 socal += section(split(
-    "<h2>Your Local 5-Axis Shop</h2>"
-    + P("We're in Murrieta and do a lot of work for companies in Temecula, Riverside and the rest of the Inland Empire. We ship anywhere in the US by UPS or FedEx, but local customers can pick up parts and go over a job in person.")
+    "<h2>Your Local Machine Shop in Murrieta</h2>"
+    + P("R&D Machine LLC is a 5-axis CNC machine shop in Murrieta, CA, a few minutes from Temecula, Menifee and Lake Elsinore and an easy drive from Riverside, Corona and North County San Diego. We machine prototypes and production parts for engineers, startups and manufacturers across Southern California, and we ship anywhere in the US by UPS or FedEx.",
+        "Every part is made here on our own machines. No brokers, no outsourcing on machining or printing. You talk to the person programming and running your job.")
     + "<h3>Why Local Helps:</h3>"
-    + UL("Local pickup and drop-off, sometimes same day", "Go over the print face to face before we cut", "Rush jobs when the schedule allows", "One person to call, start to finish")
-    + P("A Temecula manufacturer needed aluminum fixtures fast. We turned them in 4 days, more than a week ahead of their usual lead time.",
-        "If you're local and in a bind, send the files or call. Machined parts, part marking, prototypes or printed parts, we'll tell you straight how fast we can turn it."),
-    "parts-batch-2022a.jpg", "Batch of machined aluminum parts"))
+    + UL("Local pickup and drop-off, sometimes same day", "Go over the print face to face before we cut",
+         "Rush jobs when the schedule allows", "One person to call, start to finish"),
+    "parts-batch-2022a.jpg", "Batch of machined aluminum parts made in Murrieta, CA"))
+socal += section(
+    "<h2>Custom Part Prototyping</h2>"
+    + P("Get first parts in hand fast so you can check fit and function before you commit to tooling or a production run. We can prototype the same part two ways, then make the production version in the same shop:")
+    + '<div class="cards">'
+    + "".join(f'<div class="card"><h3>{e(t)}</h3><p>{e(d)}</p></div>' for t, d in [
+        ("Machined Prototypes", "Real material, real tolerances. Aluminum, steel, stainless, titanium, brass and plastics cut on our Haas UMC-400 and Brother U500Xd2 5-axis mills."),
+        ("3D Printed Prototypes", "Resin parts on a Formlabs Form 4L for fine detail, and FDM parts on a Bambu Lab H2D, including carbon and glass-filled nylons, for fixtures and quick fit checks."),
+        ("Prototype to Production", "Once the design is proven, we run the same part on the same machines with proven programs and fixtures, so part 100 matches part 1.")])
+    + "</div>"
+    + P("A Temecula manufacturer needed aluminum fixtures fast. We turned them in 4 days, more than a week ahead of their usual lead time."), "alt")
+socal += section(split(
+    "<h2>Custom Machined Parts</h2>"
+    + P("If you're searching for custom part fabrication in Southern California, here's what we do and don't do: we machine parts from solid metal and plastic on 5-axis CNC mills, laser mark them, and handle finishing like anodize and powder coat through local finishers. We don't do welding or sheet metal work.")
+    + UL("Prototypes and short runs", "Production runs on proven programs",
+         "Parts checked on our Helmel Phoenix CMM", "ITAR registered and CMMC Level 1")
+    + '<p><a class="btn ghost" href="/technology">See Our Equipment</a></p>',
+    "shop-umc400-brother.webp", "Haas UMC-400 and Brother U500Xd2 5-axis mills in our Murrieta shop", reverse=True))
+socal += section(
+    "<h2>Common Questions</h2>"
+    + FAQ([
+        ("Where are you located?", "Murrieta, CA, in southwest Riverside County. We serve Temecula, Menifee, Lake Elsinore, Riverside, Corona, North County San Diego and the rest of Southern California, and ship nationwide."),
+        ("Can I pick up my parts?", "Yes. Local customers can arrange pickup or drop-off in Murrieta. Just let us know when you order."),
+        ("How fast can I get a prototype?", "It depends on the part, material and quantity. Upload a STEP or STL file to the instant quote for a price in seconds, or send a quote request and we'll give you a firm price and ship date."),
+        ("Do you handle ITAR work?", "Yes. We're ITAR registered and CMMC Level 1. Contact us first for export-controlled data and we'll set up a secure transfer.")])
+    + '<p class="btns"><a class="btn" href="/instant-quote">Get an Instant Quote</a> <a class="btn ghost" href="/request-quote">Request a Quote</a></p>', "alt")
 PAGES["/cnc-machining-southern-california"] = ("cnc-machining-southern-california.html",
-    "CNC Machining in Southern California | Murrieta & Temecula Machine Shop – R&D Machine LLC",
-    "5-axis CNC machine shop in Murrieta, serving Temecula, Riverside and Southern California. Local pickup, fast turnaround, nationwide shipping.",
+    "CNC Machining & Custom Part Prototyping in Southern California | Murrieta Machine Shop – R&D Machine LLC",
+    "Custom part prototyping and 5-axis CNC machining in Murrieta, CA, serving Temecula, Riverside and Southern California. Machined and 3D printed prototypes, local pickup, ITAR registered.",
     socal)
 
 # ---------------- Services ----------------
@@ -232,13 +259,27 @@ PAGES["/cnc-machinery"] = ("cnc-machinery.html",
     cncm)
 
 # ---------------- 5-Axis ----------------
-fa = hero("5-Axis Machining", "More sides in one setup", img="housing-2024a.jpg")
-fa += section(split(P(
-    "5-axis was the plan from day one. Our Haas UMC-400 and Brother U500Xd2 can reach five sides of a part in one setup, so there's less re-fixturing and less tolerance stack-up between features.",
-    "We recently ran a turbine-style aluminum prototype with 5 separate surfaces. The customer had already tried three other shops. We had it done in 48 hours, and it came out right.",
-    "That matters most on aerospace, medical and performance automotive parts, where features have to line up with each other.",
-    "Send a finished model or a rough idea. We'll tell you how we'd hold it and what it'll take."),
+fa = hero("5-Axis CNC Machining Services", "In-house 5-axis milling in Murrieta, CA, for prototypes and production", img="housing-2024a.jpg")
+fa += section(split(
+    "<h2>5-Axis Machining, Done In-House</h2>"
+    + P("5-axis was the plan from day one. Our Haas UMC-400 and Brother U500Xd2 can reach five sides of a part in one setup, so there's less re-fixturing and less tolerance stack-up between features.",
+        "We recently ran a turbine-style aluminum prototype with 5 separate surfaces. The customer had already tried three other shops. We had it done in 48 hours, and it came out right.",
+        "That matters most on aerospace, medical and performance automotive parts, where features have to line up with each other.",
+        "Send a finished model or a rough idea. We'll tell you how we'd hold it and what it'll take."),
     "shop-umc400-brother.webp", "Our Haas UMC-400 and Brother U500Xd2 5-axis mills in the shop"))
+fa += section(
+    "<h2>Our 5-Axis Machines</h2>"
+    + '<div class="cards">'
+    + "".join(f'<div class="card"><h3>{e(t)}</h3>{UL(*d)}</div>' for t, d in [
+        ("Haas UMC-400", ["40-taper 5-axis machining center with a trunnion table",
+                          "Travels: 17\" x 11\" x 13\" (X/Y/Z)",
+                          "Full simultaneous 5-axis and 3+2"]),
+        ("Brother U500Xd2-5AX", ["30-taper high-speed 5-axis machining center",
+                                 "Travels: 19.7\" x 17.7\" x 15.0\" (X/Y/Z)",
+                                 "Tilting rotary table: A -30° to 120°, C 360°",
+                                 "Ø10.2\" table, 220 lb max table load (Brother spec)"])])
+    + "</div>"
+    + P("Not sure your part will fit? Send the model. We'll check it against the machines and tell you straight."), "alt")
 fa += section(
     '<div class="cols3"><div><h3>Why 5-Axis:</h3>'
     + UL("Five sides in one setup", "Less stack-up between features", "Better finishes on contoured surfaces", "Fewer ops and shorter cycle times")
@@ -246,10 +287,24 @@ fa += section(
     + UL("3+2 positional work", "Full simultaneous 5-axis", "Aluminum, steel, stainless, titanium and brass", "Deburring and laser part marking in-house")
     + "</div><div><h3>Who Sends Us 5-Axis Work:</h3>"
     + UL("Aerospace and defense", "Medical device", "Automotive and motorsports")
-    + "</div></div><p>Got a part that's been a pain to fixture? Send it over.</p>", "alt")
+    + "</div></div>")
+fa += section(
+    "<h2>3+2 vs. Simultaneous 5-Axis</h2>"
+    + P("3+2 (positional) machining tilts and locks the part at an angle, then cuts it like a 3-axis job. It's the workhorse for multi-sided prismatic parts: brackets, housings, manifolds. Simultaneous 5-axis moves all five axes at once to follow contoured surfaces like impellers, blades and organic shapes, with shorter tools and better finishes.",
+        "We program both in Mastercam and pick whichever gets your part made right in the fewest setups. Critical features get checked on our Helmel Phoenix CMM before parts ship."), "alt")
+fa += section(
+    "<h2>Common Questions</h2>"
+    + FAQ([
+        ("Do you offer simultaneous 5-axis machining or just 3+2?", "Both. We run full simultaneous 5-axis and 3+2 positional work on our Haas UMC-400 and Brother U500Xd2."),
+        ("What size parts can you machine on 5-axis?", "Our largest travels are 19.7\" x 17.7\" x 15.0\" on the Brother and 17\" x 11\" x 13\" on the Haas. Usable part size depends on the shape and how it's held, so send the model and we'll confirm."),
+        ("What materials do you cut?", "Aluminum (6061, 7075, 2024), stainless (304, 316, 17-4 PH), steel, titanium, brass, copper and plastics like Delrin."),
+        ("Can you handle ITAR parts?", "Yes. We're ITAR registered and CMMC Level 1. Contact us first for export-controlled data and we'll set up a secure transfer."),
+        ("How do I get a price?", "Upload a STEP or STL file to the instant quote for a price in seconds, or send a quote request for a firm price and lead time.")])
+    + "<p>Got a part that's been a pain to fixture? Send it over.</p>"
+    + '<p class="btns"><a class="btn" href="/instant-quote">Get an Instant Quote</a> <a class="btn ghost" href="/request-quote">Request a Quote</a></p>')
 PAGES["/5-axis-machining"] = ("5-axis-machining.html",
-    "5-Axis CNC Machining Services | Complex Metal Parts & Prototyping – R&D Machine LLC",
-    "5-axis CNC machining on a Haas UMC-400 and Brother U500Xd2. Complex parts, prototypes and tight-tolerance work for aerospace, medical and automotive.",
+    "5-Axis CNC Machining Services in Southern California | R&D Machine LLC, Murrieta CA",
+    "In-house 5-axis CNC machining services on a Haas UMC-400 and Brother U500Xd2. Simultaneous 5-axis and 3+2 for aerospace, medical and automotive parts. ITAR registered. Instant quotes.",
     fa)
 
 # ---------------- Industries ----------------
@@ -414,7 +469,7 @@ PAGES["/faqs"] = ("faqs.html",
     fq)
 
 # ---------------- Contact ----------------
-FORM_ACTION = "https://formsubmit.co/" + EMAIL   # FormSubmit emails each submission to EMAIL
+FORM_ACTION = "https://formsubmit.co/c72bb3ac926c03a6aeef89be8dbfa337"   # FormSubmit alias for jesse@rdm-cnc.com (hides the address from spam bots)
 ct = hero("Questions?", "Send us a message and we'll get back to you.", cta=False, img="shop-2024-02-18.jpg")
 ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" method="POST">
 <input type="hidden" name="_subject" value="Website contact message – rdm-cnc.com">
