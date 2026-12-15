@@ -480,7 +480,7 @@ ct += section(f"""<div class="cols2"><form class="form" action="{FORM_ACTION}" m
 <label>Company Name<input name="company"></label>
 <label>Your Message<textarea name="message" rows="6" required></textarea></label>
 <button class="btn" type="submit">Send Message</button></form>
-<div><h3>Reach us directly</h3><p>Based in Murrieta, CA</p><p><a href="mailto:{EMAIL}">{EMAIL}</a></p></div></div>""")
+<div><h3>Reach us directly</h3><p>Based in Murrieta, CA</p><p><a href="mailto:{EMAIL}">{EMAIL}</a></p><p>ITAR Registered · CMMC Level 1<br>CAGE Code: 16JU3</p></div></div>""")
 PAGES["/contact"] = ("contact.html",
     "Contact R&D Machine LLC | CNC Machine Shop in Murrieta, Southern California",
     "Contact R&D Machine LLC about CNC machined parts, 3D printing, laser part marking and prototypes. Based in Murrieta, CA.",
@@ -489,7 +489,6 @@ PAGES["/contact"] = ("contact.html",
 # ---------------- Request quote ----------------
 rq = hero("Request a Quote", cta=False, img="parts-batch-2022b.jpg")
 rq += section(f"""<p class="note"><strong>Have a STEP or STL file?</strong> <a href="/instant-quote">Get an instant price</a> in seconds. Your file never leaves your computer.</p>\n<p>Fill out what you know. We'll call or email you back with a price and lead time. We never sell your information.</p>
-<p><strong>R&amp;D Machine LLC</strong> · ITAR Registered · CMMC Level 1 · CAGE Code 16JU3 · UEI T1PMGLAE9R38</p>
 <p class="note"><strong>Prints and CAD files:</strong> email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Don't send export-controlled (ITAR) technical data through web forms. Contact us first and we'll set up a secure transfer.</p>
 <form class="form" action="{FORM_ACTION}" method="POST"><input type="hidden" name="_subject" value="New quote request – rdm-cnc.com"><div class="cols2">
 <label>First Name<input name="first_name" required></label>
