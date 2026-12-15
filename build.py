@@ -83,6 +83,7 @@ def page(path, title, desc, body, current=None):
       <h3>Contact Us</h3>
       <p>Based in Murrieta, CA</p>
       <p>{contact_bits}</p>
+      <p>ITAR Registered · CMMC Level 1 · CAGE 16JU3</p>
     </div>
     <div>
       <h3>{e(BRAND)} — 5-Axis CNC &amp; 3D Printing, Murrieta, CA</h3>
@@ -488,6 +489,7 @@ PAGES["/contact"] = ("contact.html",
 # ---------------- Request quote ----------------
 rq = hero("Request a Quote", cta=False, img="parts-batch-2022b.jpg")
 rq += section(f"""<p class="note"><strong>Have a STEP or STL file?</strong> <a href="/instant-quote">Get an instant price</a> in seconds. Your file never leaves your computer.</p>\n<p>Fill out what you know. We'll call or email you back with a price and lead time. We never sell your information.</p>
+<p><strong>R&amp;D Machine LLC</strong> · ITAR Registered · CMMC Level 1 · CAGE Code 16JU3 · UEI T1PMGLAE9R38</p>
 <p class="note"><strong>Prints and CAD files:</strong> email them to <a href="mailto:{EMAIL}">{EMAIL}</a> with your company name in the subject line. Don't send export-controlled (ITAR) technical data through web forms. Contact us first and we'll set up a secure transfer.</p>
 <form class="form" action="{FORM_ACTION}" method="POST"><input type="hidden" name="_subject" value="New quote request – rdm-cnc.com"><div class="cols2">
 <label>First Name<input name="first_name" required></label>
